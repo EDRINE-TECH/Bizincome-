@@ -748,6 +748,20 @@ export function SaleScreen() {
                 }}
               >
                 <div className={cn("text-center mb-5", currentBusiness?.receiptDesign === 'minimal' && "text-left")}>
+                  {currentBusiness?.logo && (
+                    <div className={cn("flex mb-4 overflow-visible", currentBusiness?.receiptDesign === 'minimal' ? "justify-start" : "justify-center")}>
+                      <img 
+                        src={currentBusiness.logo} 
+                        alt="Business Logo" 
+                        className="object-contain rounded-md"
+                        style={{
+                          width: `${currentBusiness.receiptLogoWidth || 64}px`,
+                          height: `${currentBusiness.receiptLogoHeight || 64}px`,
+                          transform: `scale(${currentBusiness.receiptLogoScale || 1.0})`
+                        }}
+                      />
+                    </div>
+                  )}
                   <h2 
                     className={cn(
                       "font-bold uppercase tracking-widest",

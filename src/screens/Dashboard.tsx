@@ -200,6 +200,15 @@ export function Dashboard() {
     });
   }, [activeTransactions]);
 
+  // Low Stock Alert
+  const lowStockAlerts = useMemo(() => {
+    return activeProducts.filter(p => {
+      const currentStock = p.stock || (p as any).quantity || 0;
+      const threshold = p.minStock ?? p.lowStockThreshold ?? 5;
+      return currentStock <= threshold;
+    });
+  }, [activeProducts]);
+
   // Debts Alert
   const debtAlerts = useMemo(() => {
     return activeDebts.filter(d => d.status !== 'paid' && d.dueDate).filter(d => {
@@ -233,6 +242,27 @@ export function Dashboard() {
           ))}
         </div>
       </div>
+
+      {lowStockAlerts.length > 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-[1.25rem] p-4 flex flex-col gap-3 mb-6">
+          <h3 className="text-red-800 font-bold flex items-center gap-2 text-sm">
+            <span>⚠️</span> Low Stock Alerts
+          </h3>
+          <div className="space-y-2 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
+            {lowStockAlerts.map(p => (
+              <div key={p.id} className="bg-white/60 p-3 rounded-lg flex justify-between items-center text-sm">
+                <div>
+                  <p className="font-bold text-red-900">{p.name}</p>
+                  <p className="text-xs text-red-700 mt-0.5">Threshold: {p.minStock ?? p.lowStockThreshold ?? 5}</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-bold text-red-900">{p.stock || (p as any).quantity || 0} in stock</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {recurringAlerts.length > 0 && (
         <div className="bg-yellow-50 border border-yellow-200 rounded-[1.25rem] p-4 flex flex-col gap-3 mb-6">

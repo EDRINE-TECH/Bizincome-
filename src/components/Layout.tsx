@@ -43,16 +43,32 @@ export function Layout() {
       <header className="bg-white dark:bg-gray-900 px-6 py-4 shadow-sm z-10 flex items-center justify-between sticky top-0 transition-colors">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{getTitle()}</h1>
-          <button 
-            onClick={() => setCurrentBusiness('')} // This will trigger SelectBusinessScreen
-            className="flex items-center text-xs text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-colors mt-0.5"
-          >
-            <Building2 size={12} className="mr-1" />
-            {currentBusiness?.name}
-          </button>
         </div>
         
         <div className="flex items-center space-x-1">
+          <button 
+            onClick={() => setCurrentBusiness('')} // This will trigger SelectBusinessScreen
+            className="flex items-center text-sm font-semibold text-gray-700 bg-gray-50/80 hover:bg-gray-100 rounded-xl py-1.5 px-3 mr-2 dark:text-gray-200 dark:bg-gray-800/50 dark:hover:bg-gray-800 transition-colors"
+          >
+            {currentBusiness?.logo ? (
+              <div className="overflow-visible flex items-center justify-center mr-2">
+                <img 
+                  src={currentBusiness.logo} 
+                  alt="Logo" 
+                  className="object-contain rounded-md"
+                  style={{
+                    width: `${currentBusiness.appLogoWidth || 24}px`,
+                    height: `${currentBusiness.appLogoHeight || 24}px`,
+                    transform: `scale(${currentBusiness.appLogoScale || 1.0})`
+                  }}
+                />
+              </div>
+            ) : (
+              <Building2 size={16} className="mr-2" />
+            )}
+            {currentBusiness?.name}
+          </button>
+
           {isOwner && (
             <Link to="/settings" className="p-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors">
               <Settings size={20} />

@@ -116,9 +116,12 @@ export interface Business {
   phone?: string;
   startingCapital?: number;
   logo?: string;
-  logoScale?: number;
-  logoWidth?: number;
-  logoHeight?: number;
+  appLogoWidth?: number;
+  appLogoHeight?: number;
+  appLogoScale?: number;
+  receiptLogoWidth?: number;
+  receiptLogoHeight?: number;
+  receiptLogoScale?: number;
   receiptFooter?: string;
   receiptDesign?: 'classic' | 'modern' | 'minimal';
   receiptFontColor?: string;

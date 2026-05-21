@@ -82,9 +82,27 @@ export function Settings() {
     receiptFontColor: currentBusiness?.receiptFontColor || '#000000',
     businessDetailsFontSize: currentBusiness?.businessDetailsFontSize || 'base',
     businessDetailsFontColor: currentBusiness?.businessDetailsFontColor || '#000000',
+    logo: currentBusiness?.logo || '',
+    appLogoWidth: currentBusiness?.appLogoWidth || 40,
+    appLogoHeight: currentBusiness?.appLogoHeight || 40,
+    appLogoScale: currentBusiness?.appLogoScale || 1.0,
+    receiptLogoWidth: currentBusiness?.receiptLogoWidth || 64,
+    receiptLogoHeight: currentBusiness?.receiptLogoHeight || 64,
+    receiptLogoScale: currentBusiness?.receiptLogoScale || 1.0,
   });
 
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setBusinessForm({ ...businessForm, logo: reader.result as string });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleSaveBusiness = () => {
     if (currentBusiness) {
@@ -102,6 +120,13 @@ export function Settings() {
         receiptFontColor: businessForm.receiptFontColor,
         businessDetailsFontSize: businessForm.businessDetailsFontSize as any,
         businessDetailsFontColor: businessForm.businessDetailsFontColor,
+        logo: businessForm.logo,
+        appLogoWidth: businessForm.appLogoWidth,
+        appLogoHeight: businessForm.appLogoHeight,
+        appLogoScale: businessForm.appLogoScale,
+        receiptLogoWidth: businessForm.receiptLogoWidth,
+        receiptLogoHeight: businessForm.receiptLogoHeight,
+        receiptLogoScale: businessForm.receiptLogoScale,
       });
       setIsSavingProfile(true);
       setTimeout(() => setIsSavingProfile(false), 2000);
@@ -248,10 +273,65 @@ export function Settings() {
               <div>
                 <label className="block text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">BUSINESS LOGO</label>
                 <div className="flex items-center gap-4 py-1">
-                  <button className="px-5 py-2.5 bg-blue-50 dark:bg-blue-900/30 text-[#1F66FF] dark:text-blue-400 font-bold rounded-full text-sm hover:bg-blue-100 transition-colors">Choose File</button>
-                  <span className="text-gray-500 text-[15px]">No file chosen</span>
+                  <label className="px-5 py-2.5 bg-blue-50 dark:bg-blue-900/30 text-[#1F66FF] dark:text-blue-400 font-bold rounded-full text-sm hover:bg-blue-100 transition-colors cursor-pointer">
+                    Choose File
+                    <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+                  </label>
+                  {businessForm.logo ? (
+                    <img src={businessForm.logo} alt="Logo" className="h-10 w-auto rounded" />
+                  ) : (
+                    <span className="text-gray-500 text-[15px]">No file chosen</span>
+                  )}
                 </div>
               </div>
+
+              {businessForm.logo && (
+                <div className="space-y-4 p-4 border border-gray-100 dark:border-gray-800 rounded-xl bg-gray-50/50 dark:bg-gray-800/30">
+                  <h4 className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">App Logo Settings</h4>
+                  <div className="space-y-3">
+                    <div>
+                      <div className="flex justify-between mb-1">
+                        <label className="text-xs text-gray-600 dark:text-gray-300">Width ({businessForm.appLogoWidth}px)</label>
+                      </div>
+                      <input type="range" min="16" max="100" value={businessForm.appLogoWidth} onChange={e => setBusinessForm({...businessForm, appLogoWidth: parseInt(e.target.value)})} className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#1F66FF]" />
+                    </div>
+                    <div>
+                      <div className="flex justify-between mb-1">
+                        <label className="text-xs text-gray-600 dark:text-gray-300">Height ({businessForm.appLogoHeight}px)</label>
+                      </div>
+                      <input type="range" min="16" max="100" value={businessForm.appLogoHeight} onChange={e => setBusinessForm({...businessForm, appLogoHeight: parseInt(e.target.value)})} className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#1F66FF]" />
+                    </div>
+                    <div>
+                      <div className="flex justify-between mb-1">
+                        <label className="text-xs text-gray-600 dark:text-gray-300">Zoom ({(businessForm.appLogoScale || 1).toFixed(1)}x)</label>
+                      </div>
+                      <input type="range" min="0.5" max="3" step="0.1" value={businessForm.appLogoScale} onChange={e => setBusinessForm({...businessForm, appLogoScale: parseFloat(e.target.value)})} className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#1F66FF]" />
+                    </div>
+                  </div>
+
+                  <h4 className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mt-6 mb-2">Receipt Logo Settings</h4>
+                  <div className="space-y-3">
+                    <div>
+                      <div className="flex justify-between mb-1">
+                        <label className="text-xs text-gray-600 dark:text-gray-300">Width ({businessForm.receiptLogoWidth}px)</label>
+                      </div>
+                      <input type="range" min="32" max="200" value={businessForm.receiptLogoWidth} onChange={e => setBusinessForm({...businessForm, receiptLogoWidth: parseInt(e.target.value)})} className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#1F66FF]" />
+                    </div>
+                    <div>
+                      <div className="flex justify-between mb-1">
+                        <label className="text-xs text-gray-600 dark:text-gray-300">Height ({businessForm.receiptLogoHeight}px)</label>
+                      </div>
+                      <input type="range" min="32" max="200" value={businessForm.receiptLogoHeight} onChange={e => setBusinessForm({...businessForm, receiptLogoHeight: parseInt(e.target.value)})} className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#1F66FF]" />
+                    </div>
+                    <div>
+                      <div className="flex justify-between mb-1">
+                        <label className="text-xs text-gray-600 dark:text-gray-300">Zoom ({(businessForm.receiptLogoScale || 1).toFixed(1)}x)</label>
+                      </div>
+                      <input type="range" min="0.5" max="3" step="0.1" value={businessForm.receiptLogoScale} onChange={e => setBusinessForm({...businessForm, receiptLogoScale: parseFloat(e.target.value)})} className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#1F66FF]" />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">RECEIPT FOOTER MESSAGE</label>

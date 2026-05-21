@@ -236,8 +236,8 @@ export function TransactionHistory() {
       {/* Receipt Modal */}
       {isReceiptModalOpen && selectedTx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl">
-            <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+          <div className="bg-white rounded-2xl w-full max-w-md max-h-[90dvh] flex flex-col shadow-xl">
+            <div className="p-4 border-b border-gray-100 flex items-center justify-between shrink-0">
               <h3 className="font-bold text-gray-900 flex items-center gap-2">
                 <FileText size={18} className="text-blue-500" />
                 Receipt Details
@@ -246,44 +246,61 @@ export function TransactionHistory() {
                 <X size={20} />
               </button>
             </div>
-            <div className="p-5 font-mono text-sm text-gray-700 whitespace-pre-wrap bg-gray-50/50">
-              {getReceiptText(selectedTx)}
-            </div>
-            <div className="p-5 border-t border-gray-100 space-y-4">
-              <div className="space-y-3">
-                <label className="text-xs font-bold text-gray-500 uppercase">Send via WhatsApp</label>
-                <div className="flex gap-2">
-                  <input 
-                    type="text" 
-                    value={whatsappNumber}
-                    onChange={(e) => setWhatsappNumber(e.target.value)}
-                    className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 outline-none"
-                    placeholder="+245..."
-                  />
-                  <button 
-                    onClick={() => sendWhatsApp(selectedTx)}
-                    className="bg-green-500 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-green-600 transition-colors flex items-center gap-2"
-                  >
-                    <Send size={16} /> Send
-                  </button>
-                </div>
+            
+            <div className="overflow-y-auto w-full">
+              <div className="p-5 font-mono text-sm text-gray-700 whitespace-pre-wrap bg-gray-50/50">
+                {currentBusiness?.logo && (
+                  <div className="flex justify-center mb-4 overflow-visible">
+                    <img 
+                      src={currentBusiness.logo} 
+                      alt="Business Logo" 
+                      className="object-contain rounded-md"
+                      style={{
+                        width: `${currentBusiness.receiptLogoWidth || 64}px`,
+                        height: `${currentBusiness.receiptLogoHeight || 64}px`,
+                        transform: `scale(${currentBusiness.receiptLogoScale || 1.0})`
+                      }}
+                    />
+                  </div>
+                )}
+                {getReceiptText(selectedTx)}
               </div>
-              <div className="space-y-3">
-                <label className="text-xs font-bold text-gray-500 uppercase">Send via Email</label>
-                <div className="flex gap-2">
-                  <input 
-                    type="email" 
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="customer@email.com"
-                  />
-                  <button 
-                    onClick={() => sendEmail(selectedTx)}
-                    className="bg-blue-500 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-blue-600 transition-colors flex items-center gap-2"
-                  >
-                    <Send size={16} /> Send
-                  </button>
+              <div className="p-5 border-t border-gray-100 space-y-4 shrink-0">
+                <div className="space-y-3">
+                  <label className="text-xs font-bold text-gray-500 uppercase">Send via WhatsApp</label>
+                  <div className="flex gap-2">
+                    <input 
+                      type="text" 
+                      value={whatsappNumber}
+                      onChange={(e) => setWhatsappNumber(e.target.value)}
+                      className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 outline-none"
+                      placeholder="+245..."
+                    />
+                    <button 
+                      onClick={() => sendWhatsApp(selectedTx)}
+                      className="bg-green-500 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-green-600 transition-colors flex items-center gap-2"
+                    >
+                      <Send size={16} /> Send
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  <label className="text-xs font-bold text-gray-500 uppercase">Send via Email</label>
+                  <div className="flex gap-2">
+                    <input 
+                      type="email" 
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                      placeholder="customer@email.com"
+                    />
+                    <button 
+                      onClick={() => sendEmail(selectedTx)}
+                      className="bg-blue-500 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-blue-600 transition-colors flex items-center gap-2"
+                    >
+                      <Send size={16} /> Send
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -294,8 +311,8 @@ export function TransactionHistory() {
       {/* Expense Details Modal */}
       {isExpenseModalOpen && selectedTx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl">
-             <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+          <div className="bg-white rounded-2xl w-full max-w-md max-h-[90dvh] flex flex-col shadow-xl">
+             <div className="p-4 border-b border-gray-100 flex items-center justify-between shrink-0">
               <h3 className="font-bold text-gray-900 flex items-center gap-2">
                 <Info size={18} className="text-red-500" />
                 Expense Details
@@ -304,7 +321,7 @@ export function TransactionHistory() {
                 <X size={20} />
               </button>
             </div>
-            <div className="p-5 space-y-4 text-sm">
+            <div className="p-5 space-y-4 text-sm overflow-y-auto">
               <div className="flex justify-between border-b pb-2">
                 <span className="text-gray-500">Date</span>
                 <span className="font-bold">{new Date(selectedTx.date).toLocaleString()}</span>
