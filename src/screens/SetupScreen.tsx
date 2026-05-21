@@ -1,0 +1,220 @@
+import React, { useState } from 'react';
+import { useAppStore } from '../store/useStore';
+import { CheckCircle2, ArrowRight, Building2, Store, Lock, Key, AlertCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { verifyActivationCode, getDeviceId } from '../lib/activation';
+import { Footer } from '../components/Footer';
+
+export function SetupScreen() {
+  const { setupInitialData } = useAppStore();
+  const [step, setStep] = useState(1);
+  const navigate = useNavigate();
+
+  // License Verification State
+  const [activationCode, setActivationCode] = useState('');
+  const [licenseError, setLicenseError] = useState('');
+  const deviceId = getDeviceId();
+
+  // Business & Owner State
+  const [businessName, setBusinessName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [pin, setPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  
+  // Optional but good for profile
+  const [businessLocation, setBusinessLocation] = useState('');
+  const [businessDistrict, setBusinessDistrict] = useState('');
+
+  const handleVerifyLicense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activationCode.trim()) {
+      setLicenseError('Please enter an activation code.');
+      return;
+    }
+    
+    // Simulate verification for now (since we use a simple crypto validation logic)
+    const isValid = await verifyActivationCode(deviceId, activationCode.trim());
+    if (isValid) {
+      setStep(2);
+    } else {
+      setLicenseError('Invalid or expired activation code. Please contact Admin.');
+    }
+  };
+
+  const handleSetup = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pin !== confirmPin) {
+      alert("PINs do not match!");
+      return;
+    }
+    if (pin.length !== 4) {
+      alert("PIN must be exactly 4 digits.");
+      return;
+    }
+
+    setupInitialData(
+      ownerName.trim(), 
+      pin, 
+      businessName.trim(),
+      businessLocation.trim(),
+      businessDistrict.trim(),
+       1000000 // default dummy capital
+    );
+
+    navigate('/');
+  };
+
+  const currentYear = new Date().getFullYear();
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white rounded-3xl shadow-xl border border-gray-100 p-8">
+        
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <Store size={32} />
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900">Retail & Pos Management</h1>
+          <p className="text-gray-500 mt-2 text-sm">Empowering Local Businesses</p>
+        </div>
+
+        {step === 1 ? (
+          <form onSubmit={handleVerifyLicense} className="space-y-6 animate-in slide-in-from-right-4">
+            <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl text-center mb-6">
+              <p className="text-xs font-bold text-blue-500 uppercase tracking-wider mb-2">Your Device ID</p>
+              <p className="font-mono text-xl font-bold text-blue-900">{deviceId}</p>
+              <p className="text-xs text-blue-600 mt-2">Send this ID to your Administrator to receive an Activation Code.</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Activation Code</label>
+              <div className="relative">
+                <Key size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  required
+                  value={activationCode}
+                  onChange={(e) => {
+                    setActivationCode(e.target.value);
+                    setLicenseError('');
+                  }}
+                  className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none font-mono text-center tracking-widest uppercase"
+                  placeholder="Paste code here"
+                />
+              </div>
+              {licenseError && (
+                <p className="text-red-500 text-sm mt-2 flex items-center">
+                  <AlertCircle size={14} className="mr-1" /> {licenseError}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-xl transition-colors flex items-center justify-center"
+            >
+              Verify License <ArrowRight size={18} className="ml-2" />
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleSetup} className="space-y-5 animate-in slide-in-from-right-4">
+            <div className="bg-green-50 text-green-700 p-3 rounded-xl text-center text-sm font-semibold mb-6 flex items-center justify-center border border-green-100">
+               <CheckCircle2 size={16} className="mr-2" /> License Verified
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Shop/Business Name *</label>
+              <div className="relative">
+                <Building2 size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  required
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  placeholder="e.g. My Supermarket"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Town/City *</label>
+                <input
+                  type="text"
+                  required
+                  value={businessDistrict}
+                  onChange={(e) => setBusinessDistrict(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  placeholder="e.g. Kampala"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Specific Area</label>
+                <input
+                  type="text"
+                  value={businessLocation}
+                  onChange={(e) => setBusinessLocation(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  placeholder="e.g. Kyanja"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Your Name (Owner) *</label>
+              <input
+                type="text"
+                required
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                placeholder="Manager/Owner Name"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+               <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Set 4-Digit PIN *</label>
+                <div className="relative">
+                  <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="password"
+                    required
+                    maxLength={4}
+                    pattern="\d{4}"
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+                    className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none tracking-widest font-mono text-center"
+                    placeholder="••••"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Confirm PIN *</label>
+                <input
+                  type="password"
+                  required
+                  maxLength={4}
+                  pattern="\d{4}"
+                  value={confirmPin}
+                  onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none tracking-widest font-mono text-center"
+                  placeholder="••••"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-4 rounded-xl transition-colors mt-6"
+            >
+              Finish Setup & Launch
+            </button>
+          </form>
+        )}
+        <Footer />
+      </div>
+    </div>
+  );
+}

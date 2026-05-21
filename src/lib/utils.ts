@@ -1,0 +1,43 @@
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+export const formatCurrencyInput = (value: string | number): string => {
+  if (value === undefined || value === null) return '';
+  const stringValue = value.toString();
+  const numericString = stringValue.replace(/[^0-9.]/g, '');
+  if (!numericString) return '';
+  
+  const parts = numericString.split('.');
+  parts[0] = new Intl.NumberFormat('en-US').format(parseInt(parts[0] || '0', 10));
+  
+  if (parts.length > 1) {
+    return `${parts[0]}.${parts[1].slice(0, 2)}`;
+  }
+  
+  if (stringValue.endsWith('.')) {
+    return `${parts[0]}.`;
+  }
+  
+  return parts[0];
+};
+
+export const formatCurrency = (amount: number): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'UGX',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
+  }).format(amount).replace('UGX', 'UGX ');
+};
+
+export const parseCurrencyInput = (value: string | number | undefined | null): number => {
+  if (value === undefined || value === null) return 0;
+  if (typeof value === 'number') return value;
+  const numericString = value.toString().replace(/[^0-9.]/g, '');
+  if (!numericString) return 0;
+  return parseFloat(numericString);
+};
