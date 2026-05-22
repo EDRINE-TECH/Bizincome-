@@ -21,6 +21,8 @@ export function SaleScreen() {
   const [saleDate, setSaleDate] = useState(todayStr);
   const [dueDate, setDueDate] = useState('');
   const [completedSale, setCompletedSale] = useState<any | null>(null);
+  const [saleSuccessState, setSaleSuccessState] = useState<'success' | 'receipt' | null>(null);
+  const [productLimit, setProductLimit] = useState(20);
   const [receiptName, setReceiptName] = useState('');
   const [receiptPhone, setReceiptPhone] = useState('');
   const [receiptEmail, setReceiptEmail] = useState('');
@@ -253,6 +255,7 @@ export function SaleScreen() {
       discountAmount,
       total: total
     });
+    setSaleSuccessState('success');
 
     setReceiptName(customerName || '');
     setReceiptPhone(customerPhone && customerPhone !== '+256' ? customerPhone : '');
@@ -610,7 +613,7 @@ export function SaleScreen() {
 
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-gray-50/50">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-              {filteredProducts.map(p => {
+              {filteredProducts.slice(0, productLimit).map(p => {
                 const totalInCart = cart.filter(c => c.product.id === p.id).reduce((sum, c) => sum + c.quantity, 0);
                 const isSelected = totalInCart > 0;
                 return (
@@ -638,6 +641,17 @@ export function SaleScreen() {
                 )
               })}
             </div>
+
+            {filteredProducts.length > productLimit && (
+              <div className="mt-8 flex justify-center">
+                <button 
+                  onClick={() => setProductLimit(prev => prev + 20)}
+                  className="px-6 py-2.5 bg-gray-50 hover:bg-gray-100 text-gray-700 text-sm font-bold rounded-xl transition-colors"
+                >
+                  Load More
+                </button>
+              </div>
+            )}
             
             {filteredProducts.length === 0 && (
               <div className="py-20 text-center flex flex-col items-center">
@@ -719,8 +733,39 @@ export function SaleScreen() {
         </div>
       )}
 
+      {/* SUCCESS POPUP */}
+      {completedSale && saleSuccessState === 'success' && (
+        <div className="fixed inset-0 bg-black/60 z-[120] flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white w-full max-w-sm rounded-[24px] p-6 text-center shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+              <CheckCircle size={32} strokeWidth={2.5} />
+            </div>
+            <h3 className="font-[600] text-xl text-gray-900 mb-2">Sale Completed!</h3>
+            <p className="text-gray-500 mb-6 text-[15px]">The transaction has been successfully recorded.</p>
+            
+            <div className="space-y-3">
+              <button 
+                onClick={() => setSaleSuccessState('receipt')}
+                className="w-full bg-[#1F66FF] text-white font-[600] py-3.5 rounded-[16px] hover:bg-blue-700 transition-colors shadow-sm"
+              >
+                View Receipt
+              </button>
+              <button 
+                onClick={() => {
+                  setCompletedSale(null);
+                  setSaleSuccessState(null);
+                }}
+                className="w-full bg-gray-100 text-gray-700 font-[600] py-3.5 rounded-[16px] hover:bg-gray-200 transition-colors"
+              >
+                New Sale
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* RECEIPT PREVIEW MODAL */}
-      {completedSale && (
+      {completedSale && saleSuccessState === 'receipt' && (
         <div className="fixed inset-0 bg-black/60 z-[120] flex flex-col justify-end sm:items-center sm:justify-center sm:p-4 animate-in fade-in duration-200">
           <div className="bg-[#f8f9fa] w-full sm:max-w-md rounded-t-[24px] sm:rounded-[24px] shadow-2xl animate-in slide-in-from-bottom-8 duration-300 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="bg-white px-6 py-5 flex items-center justify-between shadow-sm z-10 shrink-0">
@@ -728,7 +773,13 @@ export function SaleScreen() {
                  <FileText className="text-[#1F66FF]" size={20} strokeWidth={2.5} />
                  <h3 className="font-[600] text-gray-900 text-[18px]">Receipt Preview</h3>
                </div>
-               <button onClick={() => setCompletedSale(null)} className="text-gray-400 hover:text-gray-600 transition-colors p-2 -mr-2 bg-gray-50 rounded-full">
+               <button 
+                 onClick={() => {
+                   setCompletedSale(null);
+                   setSaleSuccessState(null);
+                 }} 
+                 className="text-gray-400 hover:text-gray-600 transition-colors p-2 -mr-2 bg-gray-50 rounded-full"
+               >
                  <X size={20} />
                </button>
             </div>
