@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { useAppStore } from '../store/useStore';
 import { Supplier } from '../types';
 import { Search, Plus, Edit2, Trash2, Phone, MessageSquare, Package, Mail } from 'lucide-react';
-import { cn, parseCurrencyInput, formatCurrencyInput } from '../lib/utils';
+import { cn, parseCurrencyInput, formatCurrencyInput, formatUgandanPhone } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
 export function Suppliers() {
   const { suppliers, addSupplier, updateSupplier, deleteSupplier, products, currentBusiness, debts, updateDebt } = useAppStore();
   const [searchTerm, setSearchTerm] = useState('');
+  const [visibleCount, setVisibleCount] = useState(20);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
@@ -17,18 +18,20 @@ export function Suppliers() {
 
   const [newSupplier, setNewSupplier] = useState<Partial<Supplier>>({
     name: '',
-    phone: '+256',
+    phone: '',
     email: '',
     isActive: true,
     suppliedProducts: []
   });
 
-  const activeSuppliers = (suppliers || []).filter(s => s.businessId === currentBusiness?.id && s.isActive !== false);
+  const activeSuppliers = (suppliers || []).filter(s => s.businessId === currentBusiness?.id && s.isActive !== false).slice().reverse();
 
   const filteredSuppliers = activeSuppliers.filter(s => 
     s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
     (s.suppliedProducts && s.suppliedProducts.some(p => p.toLowerCase().includes(searchTerm.toLowerCase())))
   );
+
+  const displayedSuppliers = filteredSuppliers.slice(0, visibleCount);
 
   const activeProducts = products.filter(p => !p.isArchived && p.businessId === currentBusiness?.id);
 
@@ -37,16 +40,19 @@ export function Suppliers() {
     if (!newSupplier.name) return;
 
     try {
+      const formattedPhone = formatUgandanPhone(newSupplier.phone);
+      const supplierData = { ...newSupplier, phone: formattedPhone, isActive: true };
+
       if (editingId) {
-        updateSupplier(editingId, { ...newSupplier, isActive: true });
+        updateSupplier(editingId, supplierData);
       } else {
-        addSupplier({ ...newSupplier, isActive: true } as Omit<Supplier, 'id' | 'businessId'>);
+        addSupplier(supplierData as Omit<Supplier, 'id' | 'businessId'>);
       }
 
       alert(editingId ? 'Supplier updated successfully' : 'Supplier saved successfully');
       setIsModalOpen(false);
       setEditingId(null);
-      setNewSupplier({ name: '', phone: '+256', email: '', isActive: true, suppliedProducts: [] });
+      setNewSupplier({ name: '', phone: '', email: '', isActive: true, suppliedProducts: [] });
     } catch (err) {
       console.error(err);
       alert('Failed to save supplier');
@@ -61,7 +67,12 @@ export function Suppliers() {
 
   const handleWhatsApp = (phone?: string) => {
     if (!phone) return;
-    const formattedPhone = phone.replace(/[^0-9]/g, '');
+    let formattedPhone = phone.replace(/[^0-9]/g, '');
+    if (formattedPhone.startsWith('0')) {
+      formattedPhone = '256' + formattedPhone.substring(1);
+    } else if (!formattedPhone.startsWith('256')) {
+      formattedPhone = '256' + formattedPhone;
+    }
     window.open(`https://wa.me/${formattedPhone}`, '_blank');
   };
 
@@ -136,7 +147,7 @@ export function Suppliers() {
         <button 
           onClick={() => {
             setEditingId(null);
-            setNewSupplier({ name: '', phone: '+256', email: '', isActive: true });
+            setNewSupplier({ name: '', phone: '', email: '', isActive: true });
             setIsModalOpen(true);
           }}
           className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-bold transition-all shadow-sm flex items-center justify-center gap-2"
@@ -148,7 +159,7 @@ export function Suppliers() {
 
       {/* Suppliers List */}
       <div className="space-y-4 pt-2">
-        {filteredSuppliers.map(supplier => (
+        {displayedSuppliers.map(supplier => (
           <div key={supplier.id} className="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 space-y-4">
             <div className="flex items-center justify-between">
               <div>
@@ -255,6 +266,17 @@ export function Suppliers() {
           </div>
         ))}
 
+        {visibleCount < filteredSuppliers.length && (
+          <div className="pt-4 pb-8 flex justify-center">
+            <button 
+              onClick={() => setVisibleCount(prev => prev + 20)}
+              className="px-6 py-2.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-bold rounded-xl hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
+            >
+              Load More ({filteredSuppliers.length - visibleCount} remaining)
+            </button>
+          </div>
+        )}
+
         {filteredSuppliers.length === 0 && (
           <div className="text-center py-12">
             <div className="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -268,12 +290,22 @@ export function Suppliers() {
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-gray-900 rounded-t-[2rem] sm:rounded-3xl p-6 w-full max-w-md mx-auto animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
+          <div className="bg-white dark:bg-gray-900 rounded-t-[2rem] sm:rounded-3xl p-6 w-full max-w-md mx-auto animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300 max-h-[85vh] overflow-y-auto">
             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">
               {editingId ? 'Edit Supplier' : 'Add New Supplier'}
             </h3>
             
-            <form onSubmit={handleAddSupplier} className="space-y-4">
+            <form 
+              onSubmit={handleAddSupplier} 
+              className="space-y-4 pb-32"
+              onFocusCapture={(e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+                  setTimeout(() => {
+                    e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }, 400);
+                }
+              }}
+            >
               <div>
                 <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">SUPPLIER NAME *</label>
                 <input 
@@ -294,19 +326,8 @@ export function Suppliers() {
                   className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-950 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 dark:text-white"
                   value={newSupplier.phone || ''}
                   onChange={e => {
-                    let val = e.target.value;
-                    if (!val || val === '+') {
-                      setNewSupplier({...newSupplier, phone: val});
-                      return;
-                    }
-                    if (val.startsWith('0')) {
-                      val = '+256' + val.substring(1);
-                    } else if (val.length > 0 && !val.startsWith('+') && !val.startsWith('256')) {
-                      val = '+256' + val;
-                    } else if (val.startsWith('256')) {
-                      val = '+' + val;
-                    }
-                    setNewSupplier({...newSupplier, phone: val});
+                    const val = e.target.value.replace(/\D/g, '');
+                    if (val.length <= 10) setNewSupplier({...newSupplier, phone: val});
                   }}
                 />
               </div>
@@ -377,7 +398,7 @@ export function Suppliers() {
       )}
       {isPaymentModalOpen && selectedSupplier && (
         <div className="fixed inset-0 z-[60] flex flex-col justify-end sm:justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-gray-900 rounded-t-[2rem] sm:rounded-3xl p-6 w-full max-w-md mx-auto animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
+          <div className="bg-white dark:bg-gray-900 rounded-t-[2rem] sm:rounded-3xl p-6 w-full max-w-md mx-auto animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300 max-h-[85vh] overflow-y-auto">
             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Record Payment</h3>
             <p className="text-sm text-gray-500 mb-6">Payment to {selectedSupplier.name}</p>
             
@@ -392,7 +413,17 @@ export function Suppliers() {
               );
             })()}
 
-            <form onSubmit={handlePayment} className="space-y-4">
+            <form 
+              onSubmit={handlePayment} 
+              className="space-y-4 pb-32"
+              onFocusCapture={(e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+                  setTimeout(() => {
+                    e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }, 400);
+                }
+              }}
+            >
               <div>
                 <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">AMOUNT PAID *</label>
                 <input 

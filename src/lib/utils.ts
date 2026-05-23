@@ -34,6 +34,15 @@ export const formatCurrency = (amount: number): string => {
   }).format(amount).replace('UGX', 'UGX ');
 };
 
+export const formatUgandanPhone = (phone?: string): string => {
+  if (!phone) return '';
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return '+256' + digits.substring(1);
+  if (digits.startsWith('256')) return '+' + digits;
+  return '+256' + digits;
+};
+
 export const parseCurrencyInput = (value: string | number | undefined | null): number => {
   if (value === undefined || value === null) return 0;
   if (typeof value === 'number') return value;

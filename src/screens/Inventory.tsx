@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef } from 'react';
 import { useAppStore, Product } from '../store/useStore';
 import { ProductVariant } from '../types';
 import { Plus, Search, Edit2, Trash2, Package, AlertTriangle, FileText, FileType2, RotateCw } from 'lucide-react';
-import { cn, formatCurrency, formatCurrencyInput, parseCurrencyInput } from '../lib/utils';
+import { cn, formatCurrency, formatCurrencyInput, parseCurrencyInput, formatUgandanPhone } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -99,7 +99,7 @@ export function Inventory() {
   const [dueDate, setDueDate] = useState('');
   const [supplierId, setSupplierId] = useState('new');
   const [supplierName, setSupplierName] = useState('');
-  const [supplierPhone, setSupplierPhone] = useState('+256');
+  const [supplierPhone, setSupplierPhone] = useState('');
   const [supplierEmail, setSupplierEmail] = useState('');
 
   const handleOpenAddModal = () => {
@@ -140,7 +140,7 @@ export function Inventory() {
     setAmountPaid('');
     setSupplierId('new');
     setSupplierName('');
-    setSupplierPhone('+256');
+    setSupplierPhone('');
     setSupplierEmail('');
     setIsModalOpen(true);
   };
@@ -311,9 +311,10 @@ export function Inventory() {
       let finalSupplierId = supplierId;
       if (supplierId === 'new') {
         if (supplierName.trim() && currentBusiness) {
+           const formattedPhone = formatUgandanPhone(supplierPhone.trim());
            finalSupplierId = addSupplier({
               name: supplierName.trim(),
-              phone: supplierPhone,
+              phone: formattedPhone,
               email: supplierEmail,
               isActive: true,
               suppliedProducts: [productData.name]
@@ -335,10 +336,11 @@ export function Inventory() {
 
       // We record a debt if owed > 0 (even on edit, since paymentMethod resets to cash on open)
       if (owed > 0 && currentBusiness) {
+         const formattedPhone = formatUgandanPhone(supplierPhone.trim());
          addDebt({
            name: supplierName.trim() || activeSuppliers.find(s => s.id === finalSupplierId)?.name || 'Supplier',
            customerName: supplierName.trim() || activeSuppliers.find(s => s.id === finalSupplierId)?.name || 'Supplier',
-           phone: supplierPhone.trim() || activeSuppliers.find(s => s.id === finalSupplierId)?.phone,
+           phone: formattedPhone || activeSuppliers.find(s => s.id === finalSupplierId)?.phone,
            email: supplierEmail.trim() || activeSuppliers.find(s => s.id === finalSupplierId)?.email,
            type: 'supplier',
            amount: owed,
@@ -368,7 +370,7 @@ export function Inventory() {
     setExpenseAtQty('');
     setSupplierId('new');
     setSupplierName('');
-    setSupplierPhone('+256');
+    setSupplierPhone('');
     setSupplierEmail('');
     setAmountPaid('');
     setDueDate('');
@@ -386,7 +388,7 @@ export function Inventory() {
   };
 
   return (
-    <div className="space-y-5 pb-8 animate-in fade-in zoom-in-95 duration-200">
+    <div className="space-y-5 pb-32 animate-in fade-in zoom-in-95 duration-200">
       {/* Segmented Control */}
       <div className="flex bg-gray-100 dark:bg-gray-800/80 p-1.5 rounded-2xl shadow-inner">
         <button className="flex-1 bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 py-2.5 rounded-xl font-bold text-sm shadow-sm transition-all text-center">
@@ -448,10 +450,12 @@ export function Inventory() {
         <div className="bg-white dark:bg-gray-900 rounded-[1.25rem] p-5 shadow-sm border border-gray-100 dark:border-gray-800 animate-in fade-in zoom-in-95 duration-200 mt-6">
           <form 
             onSubmit={handleAddProduct} 
-            className="space-y-4"
+            className="space-y-4 pb-32"
             onFocusCapture={(e) => {
-              if (e.target.tagName === 'INPUT') {
-                setTimeout(() => e.target.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+              if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+                setTimeout(() => {
+                  e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 400);
               }
             }}
           >
@@ -790,19 +794,8 @@ export function Inventory() {
                           className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-950 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 dark:text-white"
                           value={supplierPhone}
                           onChange={e => {
-                            let val = e.target.value;
-                            if (!val || val === '+') {
-                              setSupplierPhone(val);
-                              return;
-                            }
-                            if (val.startsWith('0')) {
-                              val = '+256' + val.substring(1);
-                            } else if (val.length > 0 && !val.startsWith('+') && !val.startsWith('256')) {
-                              val = '+256' + val;
-                            } else if (val.startsWith('256')) {
-                              val = '+' + val;
-                            }
-                            setSupplierPhone(val);
+                            const val = e.target.value.replace(/\D/g, '');
+                            if (val.length <= 10) setSupplierPhone(val);
                           }}
                         />
                       </div>

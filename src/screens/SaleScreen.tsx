@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAppStore } from '../store/useStore';
 import { Product, ProductVariant } from '../types';
 import { ShoppingCart, Search, Plus, Minus, Trash2, CheckCircle, Settings, LogOut, ArrowLeft, Tag, FileText, X, MessageCircle, Mail, User } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn, formatUgandanPhone } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
 export function SaleScreen() {
@@ -15,7 +15,7 @@ export function SaleScreen() {
   const [couponCode, setCouponCode] = useState('');
   
   const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('+256');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const todayStr = new Date().toLocaleDateString('en-CA'); // gets YYYY-MM-DD in local time
   const [saleDate, setSaleDate] = useState(todayStr);
@@ -31,7 +31,12 @@ export function SaleScreen() {
 
   const navigate = useNavigate();
 
-  const activeProducts = [...products].filter(p => !p.isArchived && p.businessId === currentBusiness?.id).reverse();
+  const activeProducts = [...products].filter(p => !p.isArchived && p.businessId === currentBusiness?.id).filter(p => {
+    if (p.variants && p.variants.length > 0) {
+      return p.variants.some(v => v.quantity > 0);
+    }
+    return (p.stock ?? p.quantity) > 0;
+  }).reverse();
   const activeDiscounts = discounts.filter(d => d.businessId === currentBusiness?.id && d.isActive);
 
   const filteredProducts = activeProducts.filter(p => 
@@ -76,6 +81,23 @@ export function SaleScreen() {
     }));
   };
 
+  const setExactQuantity = (id: string, value: string) => {
+    if (value === '') {
+      setCart(cart.map(c => c.id === id ? { ...c, quantity: '' as any } : c));
+      return;
+    }
+    const qty = parseInt(value, 10);
+    if (isNaN(qty)) return;
+    setCart(cart.map(c => {
+      if (c.id === id) {
+        const availableStock = c.variant ? c.variant.quantity : ((c.product.stock ?? c.product.quantity));
+        const newQ = Math.min(qty, availableStock);
+        return { ...c, quantity: Math.max(0, newQ) };
+      }
+      return c;
+    }));
+  };
+
   const handleProductClick = (product: Product) => {
     const availableStock = product.stock ?? product.quantity;
     if (availableStock <= 0 && (!product.variants || product.variants.length === 0)) {
@@ -94,9 +116,10 @@ export function SaleScreen() {
     
     const items = cart.map(c => {
       const price = c.variant ? c.variant.sellingPrice : (c.product.price || 0);
-      const itemTotal = price * c.quantity;
+      const qty = Number(c.quantity) || 0;
+      const itemTotal = price * qty;
       subTotal += itemTotal;
-      return { ...c, price, itemTotal };
+      return { ...c, price, itemTotal, quantity: qty };
     });
 
     let discountAmount = 0;
@@ -181,7 +204,8 @@ export function SaleScreen() {
   const { subTotal, discountAmount, total, appliedDiscountName } = calculateTotal();
 
   const handleCheckout = () => {
-    if (cart.length === 0) return;
+    const validCart = cart.filter(c => Number(c.quantity) > 0);
+    if (validCart.length === 0) return;
     
     if (paymentType === 'credit') {
       if (!customerName.trim() || !dueDate) {
@@ -192,14 +216,14 @@ export function SaleScreen() {
         type: 'customer',
         name: customerName,
         customerName: customerName,
-        phone: customerPhone,
+        phone: formatUgandanPhone(customerPhone),
         email: customerEmail,
         amount: total,
         totalCost: total,
         status: 'unpaid',
         date: new Date(`${saleDate}T${new Date().toISOString().split('T')[1]}`).toISOString(),
         dueDate: new Date(dueDate).toISOString(),
-        product: cart.map(c => c.product.name).join(', ')
+        product: validCart.map(c => c.product.name).join(', ')
       });
     }
 
@@ -207,7 +231,7 @@ export function SaleScreen() {
       type: 'sale',
       amount: total,
       date: new Date(`${saleDate}T${new Date().toISOString().split('T')[1]}`).toISOString(),
-      description: `Sale of ${cart.length} items${appliedDiscountName ? ` (Discount: ${appliedDiscountName})` : ''}`,
+      description: `Sale of ${validCart.length} items${appliedDiscountName ? ` (Discount: ${appliedDiscountName})` : ''}`,
       sales: total,
       expenses: 0,
       paymentType: paymentType,
@@ -215,34 +239,37 @@ export function SaleScreen() {
       customerPhone: customerPhone || undefined,
       customerEmail: customerEmail || undefined,
       dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
-      items: cart.map(c => {
+      items: validCart.map(c => {
         const itemPrice = c.variant ? c.variant.sellingPrice : (c.product.price || 0);
         const itemName = c.variant ? `${c.product.name} - ${c.variant.name}` : c.product.name;
+        // Make sure to parse quantity incase it was a string
+        const qty = Number(c.quantity) || 1;
         return { 
           productId: c.product.id, 
           variantId: c.variant?.id,
           name: itemName, 
-          quantity: c.quantity, 
+          quantity: qty, 
           price: itemPrice 
         };
       })
     });
 
     // Update stock
-    cart.forEach(c => {
+    validCart.forEach(c => {
+      const qty = Number(c.quantity) || 1;
       if (c.variant) {
         const product = products.find(p => p.id === c.product.id);
         if (product && product.variants) {
           const updatedVariants = product.variants.map(v => 
-            v.id === c.variant!.id ? { ...v, quantity: v.quantity - c.quantity } : v
+            v.id === c.variant!.id ? { ...v, quantity: v.quantity - qty } : v
           );
           updateProduct(product.id, { 
             variants: updatedVariants,
-            stock: (product.stock || 0) - c.quantity
+            stock: (product.stock || 0) - qty
           });
         }
       } else {
-        updateProduct(c.product.id, { stock: (c.product.stock || 0) - c.quantity });
+        updateProduct(c.product.id, { stock: (c.product.stock || 0) - qty });
       }
     });
 
@@ -250,7 +277,10 @@ export function SaleScreen() {
       receiptId: tx.id.substring(0, 8).toUpperCase(),
       date: tx.date,
       paymentType: paymentType.toUpperCase(),
-      items: [...cart],
+      items: validCart.map(c => ({
+         ...c,
+         quantity: Number(c.quantity) || 1
+      })),
       subTotal,
       discountAmount,
       total: total
@@ -273,8 +303,9 @@ export function SaleScreen() {
   const handleWhatsApp = () => {
     if (!completedSale || !currentBusiness) return;
     
-    if (receiptName && receiptPhone) {
-      addCustomer({ name: receiptName, phone: receiptPhone });
+    const formattedReceiptPhone = formatUgandanPhone(receiptPhone);
+    if (receiptName && formattedReceiptPhone) {
+      addCustomer({ name: receiptName, phone: formattedReceiptPhone });
     }
     
     let text = `*Receipt from ${currentBusiness.name}*\n`;
@@ -295,19 +326,19 @@ export function SaleScreen() {
         text += `\n\n${currentBusiness.receiptFooter}`;
     }
 
-    let phone = receiptPhone.replace(/\D/g, '');
-    if (!phone) {
+    let phoneForLink = formattedReceiptPhone.replace(/\D/g, '');
+    if (!phoneForLink) {
         alert('Please enter a WhatsApp number');
         return;
     }
-    if (phone.startsWith('0')) {
-        phone = '256' + phone.substring(1);
-    } else if (!phone.startsWith('256')) {
-        phone = '256' + phone;
+    if (phoneForLink.startsWith('0')) {
+        phoneForLink = '256' + phoneForLink.substring(1);
+    } else if (!phoneForLink.startsWith('256')) {
+        phoneForLink = '256' + phoneForLink;
     }
 
     const encodedText = encodeURIComponent(text);
-    window.open(`https://wa.me/${phone}?text=${encodedText}`, '_blank');
+    window.open(`https://wa.me/${phoneForLink}?text=${encodedText}`, '_blank');
   };
 
   const handleEmail = () => {
@@ -398,7 +429,13 @@ export function SaleScreen() {
                       <button onClick={() => updateQuantity(c.id, -1)} className="p-2 hover:bg-gray-50 text-gray-500">
                          <Minus size={14} />
                       </button>
-                      <span className="w-8 text-center font-bold text-sm text-gray-900">{c.quantity}</span>
+                      <input
+                        type="number"
+                        min="1"
+                        className="w-10 text-center font-bold text-sm text-gray-900 border-none focus:ring-0 p-0 m-0 outline-none bg-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        value={c.quantity}
+                        onChange={(e) => setExactQuantity(c.id, e.target.value)}
+                      />
                       <button onClick={() => updateQuantity(c.id, 1)} className="p-2 hover:bg-gray-50 text-gray-500">
                          <Plus size={14} />
                       </button>
@@ -523,19 +560,8 @@ export function SaleScreen() {
                     className="w-full bg-white border border-gray-200 rounded-xl py-3 px-4 font-medium text-gray-800 outline-none focus:border-blue-500" 
                     value={customerPhone}
                     onChange={(e) => {
-                      let val = e.target.value;
-                      if (!val || val === '+') {
-                        setCustomerPhone(val);
-                        return;
-                      }
-                      if (val.startsWith('0')) {
-                        val = '+256' + val.substring(1);
-                      } else if (val.length > 0 && !val.startsWith('+') && !val.startsWith('256')) {
-                        val = '+256' + val;
-                      } else if (val.startsWith('256')) {
-                        val = '+' + val;
-                      }
-                      setCustomerPhone(val);
+                      const val = e.target.value.replace(/\D/g, '');
+                      if (val.length <= 10) setCustomerPhone(val);
                     }}
                   />
                 </div>
@@ -678,7 +704,7 @@ export function SaleScreen() {
                   </div>
                   
                   <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
-                    {selectedProduct.variants.map(v => {
+                    {selectedProduct.variants.filter(v => v.quantity > 0).map(v => {
                       const itemId = `${selectedProduct.id}-${v.id}`;
                       const cartItem = cart.find(c => c.id === itemId);
                       return (
@@ -693,7 +719,13 @@ export function SaleScreen() {
                               <button onClick={() => updateQuantity(itemId, -1)} className="p-2 hover:bg-gray-50 text-gray-500">
                                  <Minus size={16} />
                               </button>
-                              <span className="w-10 text-center font-bold text-sm text-gray-900">{cartItem.quantity}</span>
+                              <input
+                                type="number"
+                                min="1"
+                                className="w-10 text-center font-bold text-sm text-gray-900 border-none focus:ring-0 p-0 m-0 outline-none bg-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                value={cartItem.quantity}
+                                onChange={(e) => setExactQuantity(itemId, e.target.value)}
+                              />
                               <button onClick={() => updateQuantity(itemId, 1)} className="p-2 hover:bg-gray-50 text-gray-500">
                                  <Plus size={16} />
                               </button>
@@ -902,8 +934,22 @@ export function SaleScreen() {
                    <input type="text" className="w-full bg-white border border-gray-200 rounded-[14px] px-4 py-3.5 text-[15px] text-gray-900 outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500 transition-all font-medium placeholder:text-gray-400 placeholder:font-normal mb-4" placeholder="e.g. John Doe" value={receiptName} onChange={(e) => setReceiptName(e.target.value)} />
 
                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">WHATSAPP NUMBER</label>
-                   <input type="tel" className="w-full bg-white border border-gray-200 rounded-[14px] px-4 py-3.5 text-[15px] text-gray-900 outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all font-medium placeholder:text-gray-400 placeholder:font-normal" placeholder="e.g. 0712345678" value={receiptPhone} onChange={(e) => setReceiptPhone(e.target.value)} />
-                   <p className="text-[11px] text-gray-500 mt-2.5 leading-relaxed font-medium">10 digits max (e.g. 0712345678 will be converted to 256712345678)</p>
+                   <input type="tel" className="w-full bg-white border border-gray-200 rounded-[14px] px-4 py-3.5 text-[15px] text-gray-900 outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all font-medium placeholder:text-gray-400 placeholder:font-normal" placeholder="e.g. 0712345678" value={receiptPhone} onChange={(e) => {
+                      let val = e.target.value.replace(/[^\d+]/g, '');
+                      if (!val || val === '+') {
+                        setReceiptPhone(val);
+                        return;
+                      }
+                      if (val.startsWith('0')) {
+                        val = '+256' + val.substring(1);
+                      } else if (val.length > 0 && !val.startsWith('+') && !val.startsWith('256')) {
+                        val = '+256' + val;
+                      } else if (val.startsWith('256')) {
+                        val = '+' + val;
+                      }
+                      if (val.length <= 13) setReceiptPhone(val);
+                   }} />
+                   <p className="text-[11px] text-gray-500 mt-2.5 leading-relaxed font-medium">10 digits max (e.g. typing 0712345678 will automatically format as +256712345678)</p>
                    
                    <button onClick={handleWhatsApp} className="w-full bg-[#00A859] hover:bg-[#009650] text-white font-[600] py-4 rounded-[16px] transition-colors mt-4 text-[15px] flex items-center justify-center gap-2 shadow-sm">
                      <MessageCircle size={20} />
@@ -924,7 +970,8 @@ export function SaleScreen() {
                 <div className="border-t border-gray-100 pt-6">
                    <button onClick={() => {
                      if (receiptName) {
-                       addCustomer({ name: receiptName, phone: receiptPhone, email: receiptEmail });
+                       const formatted = formatUgandanPhone(receiptPhone);
+                       addCustomer({ name: receiptName, phone: formatted, email: receiptEmail });
                        alert('Customer saved successfully!');
                        setCompletedSale(null);
                      } else {

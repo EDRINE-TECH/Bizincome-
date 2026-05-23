@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useAppStore, Debt } from '../store/useStore';
 import { Plus, CreditCard, Search, Calendar, User, Trash2, CheckCircle2, Phone, MessageSquare, Mail, Filter } from 'lucide-react';
-import { cn, formatCurrencyInput, parseCurrencyInput } from '../lib/utils';
+import { cn, formatCurrencyInput, parseCurrencyInput, formatUgandanPhone } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
 export function Debts() {
   const { debts, addDebt, updateDebt, currentBusiness } = useAppStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'customer' | 'supplier'>('customer');
+  const [visibleCount, setVisibleCount] = useState(20);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newDebt, setNewDebt] = useState<Partial<Debt>>({
     customerName: '',
@@ -29,6 +30,8 @@ export function Debts() {
     d.type === filterType
   );
 
+  const displayedDebts = filteredDebts.slice(0, visibleCount);
+
   const handleAddDebt = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDebt.customerName) return;
@@ -38,6 +41,8 @@ export function Debts() {
       name: newDebt.customerName, // Set both for backwards compatibility
       amount: amountVal || 0,
       totalCost: amountVal || 0,
+      phone: formatUgandanPhone(newDebt.phone),
+      email: newDebt.email,
       dueDate: new Date(newDebt.dueDate!).toISOString(),
       status: 'unpaid',
       date: new Date().toISOString(),
@@ -78,7 +83,12 @@ export function Debts() {
 
   const handleWhatsApp = (phone?: string) => {
     if (!phone) return;
-    const formattedPhone = phone.replace(/[^0-9+]/g, '');
+    let formattedPhone = phone.replace(/[^0-9]/g, '');
+    if (formattedPhone.startsWith('0')) {
+      formattedPhone = '256' + formattedPhone.substring(1);
+    } else if (!formattedPhone.startsWith('256')) {
+      formattedPhone = '256' + formattedPhone;
+    }
     window.open(`https://wa.me/${formattedPhone}`, '_blank');
   };
 
@@ -160,7 +170,7 @@ export function Debts() {
       </div>
 
       <div className="grid gap-4">
-        {filteredDebts.map(d => (
+        {displayedDebts.map(d => (
           <div key={d.id} className="bg-white dark:bg-gray-900 rounded-3xl p-5 shadow-sm border border-gray-100 dark:border-gray-800">
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center gap-3">
@@ -238,6 +248,18 @@ export function Debts() {
             </div>
           </div>
         ))}
+
+        {visibleCount < filteredDebts.length && (
+          <div className="pt-4 pb-8 flex justify-center">
+            <button 
+              onClick={() => setVisibleCount(prev => prev + 20)}
+              className="px-6 py-2.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-bold rounded-xl hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
+            >
+              Load More ({filteredDebts.length - visibleCount} remaining)
+            </button>
+          </div>
+        )}
+
         {filteredDebts.length === 0 && (
           <div className="text-center py-12 bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800">
             <CreditCard size={48} className="mx-auto text-gray-300 dark:text-gray-600 mb-4" />
@@ -249,9 +271,19 @@ export function Debts() {
 
       {isModalOpen && (
         <div className="fixed inset-0 z-[60] flex flex-col justify-end sm:justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-gray-900 rounded-t-[2rem] sm:rounded-3xl p-6 w-full max-w-md mx-auto shadow-2xl animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
+          <div className="bg-white dark:bg-gray-900 rounded-t-[2rem] sm:rounded-3xl p-6 w-full max-w-md mx-auto shadow-2xl animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300 max-h-[85vh] overflow-y-auto">
             <h3 className="text-xl font-bold mb-6 text-gray-900 dark:text-white">Add New Debt</h3>
-            <form onSubmit={handleAddDebt} className="space-y-4">
+            <form 
+              onSubmit={handleAddDebt} 
+              className="space-y-4 pb-32"
+              onFocusCapture={(e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+                  setTimeout(() => {
+                    e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }, 400);
+                }
+              }}
+            >
               <div>
                 <label className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1.5 block">Customer / Supplier Name</label>
                 <input 
@@ -268,7 +300,10 @@ export function Debts() {
                     type="tel" placeholder="+256..."
                     className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-xl py-3 px-4 outline-none focus:ring-2 focus:ring-blue-500 dark:text-white"
                     value={newDebt.phone || ''}
-                    onChange={e => setNewDebt({...newDebt, phone: e.target.value})}
+                    onChange={e => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      if (val.length <= 10) setNewDebt({...newDebt, phone: val});
+                    }}
                   />
                 </div>
                 <div>
