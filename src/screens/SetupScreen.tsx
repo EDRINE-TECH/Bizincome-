@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAppStore } from '../store/useStore';
 import { CheckCircle2, ArrowRight, Building2, Store, Lock, Key, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { verifyActivationCode, getDeviceId } from '../lib/activation';
+import { verifyActivationCode } from '../lib/activation';
 import { Footer } from '../components/Footer';
 
 export function SetupScreen() {
@@ -13,7 +13,6 @@ export function SetupScreen() {
   // License Verification State
   const [activationCode, setActivationCode] = useState('');
   const [licenseError, setLicenseError] = useState('');
-  const deviceId = getDeviceId();
 
   // Business & Owner State
   const [businessName, setBusinessName] = useState('');
@@ -33,8 +32,10 @@ export function SetupScreen() {
     }
     
     // Simulate verification for now (since we use a simple crypto validation logic)
-    const isValid = await verifyActivationCode(deviceId, activationCode.trim());
+    const isValid = await verifyActivationCode(activationCode.trim());
     if (isValid) {
+      localStorage.setItem('biz_activation_code', activationCode.trim());
+      localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
       setStep(2);
     } else {
       setLicenseError('Invalid or expired activation code. Please contact Admin.');
@@ -80,12 +81,6 @@ export function SetupScreen() {
 
         {step === 1 ? (
           <form onSubmit={handleVerifyLicense} className="space-y-6 animate-in slide-in-from-right-4">
-            <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl text-center mb-6">
-              <p className="text-xs font-bold text-blue-500 uppercase tracking-wider mb-2">Your Device ID</p>
-              <p className="font-mono text-xl font-bold text-blue-900">{deviceId}</p>
-              <p className="text-xs text-blue-600 mt-2">Send this ID to your Administrator to receive an Activation Code.</p>
-            </div>
-
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">Activation Code</label>
               <div className="relative">

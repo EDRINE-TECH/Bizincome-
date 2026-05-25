@@ -7,7 +7,6 @@ export function AdminGenerator() {
   const navigate = useNavigate();
   const currentBusiness = useAppStore(state => state.currentBusiness);
   
-  const [deviceId, setDeviceId] = useState('');
   const [shopName, setShopName] = useState('');
   const [location, setLocation] = useState('');
   const [district, setDistrict] = useState('');
@@ -15,6 +14,7 @@ export function AdminGenerator() {
   const [dailyTime, setDailyTime] = useState('12:00');
   const [dailyAmPm, setDailyAmPm] = useState('AM');
   const [plan, setPlan] = useState('Kiosk / Retail');
+  const [maxProducts, setMaxProducts] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
   
   const [customFromDate, setCustomFromDate] = useState('');
@@ -72,12 +72,12 @@ export function AdminGenerator() {
     }
 
     const payload = {
-      d: deviceId,
       s: shopName,
       l: location,
       c: district,
       t: finalDuration,
       p: plan,
+      mp: maxProducts !== '' ? parseInt(maxProducts, 10) : undefined,
       ts: Date.now()
     };
     const code = btoa(JSON.stringify(payload));
@@ -105,20 +105,6 @@ export function AdminGenerator() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-
-  useEffect(() => {
-    let id = localStorage.getItem('deviceId');
-    if (!id) {
-      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-      let result = '';
-      for (let i = 0; i < 10; i++) {
-        result += chars.charAt(Math.floor(Math.random() * chars.length));
-      }
-      id = result;
-      localStorage.setItem('deviceId', id);
-    }
-    setDeviceId(id);
-  }, []);
 
   useEffect(() => {
     if (currentBusiness) {
@@ -158,25 +144,6 @@ export function AdminGenerator() {
           </div>
 
           <div className="space-y-5">
-            {/* Device ID */}
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">
-                Device ID <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
-                  <Smartphone size={20} />
-                </div>
-                <input 
-                  type="text" 
-                  value={deviceId}
-                  onChange={(e) => setDeviceId(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3.5 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900" 
-                  placeholder="Enter Device ID"
-                />
-              </div>
-            </div>
-
             {/* Shop Name */}
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-2">
@@ -332,6 +299,20 @@ export function AdminGenerator() {
                 <option value="Supermarket / Pharmacy">Supermarket / Pharmacy</option>
                 <option value="Wholesale">Wholesale</option>
               </select>
+            </div>
+
+            {/* Number of Products */}
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-2">
+                Number of Products
+              </label>
+              <input
+                type="number"
+                value={maxProducts}
+                onChange={(e) => setMaxProducts(e.target.value)}
+                placeholder="e.g. 50 (leave empty for unlimited)"
+                className="w-full px-4 py-3.5 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 placeholder:text-gray-400 font-medium"
+              />
             </div>
 
             <div className="pt-4">

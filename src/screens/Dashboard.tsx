@@ -11,7 +11,8 @@ import {
   DollarSign,
   CheckSquare,
   ShoppingCart,
-  Layers
+  Layers,
+  Target
 } from 'lucide-react';
 import { format, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, subDays } from 'date-fns';
 
@@ -19,7 +20,7 @@ type FilterType = 'Today' | 'Week' | 'Month' | 'Year';
 
 export function Dashboard() {
   const navigate = useNavigate();
-  const { transactions, products, currentUser, debts, currentBusiness, settings } = useAppStore();
+  const { transactions, products, currentUser, debts, currentBusiness, settings, targets } = useAppStore();
   const [filterType, setFilterType] = useState<FilterType>('Today');
   const [txTab, setTxTab] = useState<'All' | 'Sales' | 'Expenses'>('All');
 
@@ -36,6 +37,7 @@ export function Dashboard() {
   const activeTransactions = useMemo(() => transactions.filter(t => t.businessId === currentBusiness?.id), [transactions, currentBusiness]);
   const activeProducts = useMemo(() => products.filter(p => p.businessId === currentBusiness?.id && !p.isArchived), [products, currentBusiness]);
   const activeDebts = useMemo(() => debts.filter(d => d.businessId === currentBusiness?.id), [debts, currentBusiness]);
+  const activeTargets = useMemo(() => targets.filter(t => t.businessId === currentBusiness?.id), [targets, currentBusiness]);
 
   const dateRange = useMemo(() => {
     const now = new Date();
@@ -399,6 +401,67 @@ export function Dashboard() {
           </div>
         </div>
       </div>
+
+      {activeTargets.length > 0 && (
+        <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-2">
+              <div className="text-emerald-500"><Target size={18} strokeWidth={2.5} /></div>
+              <h3 className="font-bold text-gray-900 tracking-wide text-base">Targets</h3>
+            </div>
+            <button onClick={() => navigate('/targets')} className="text-xs font-bold text-blue-600 flex items-center gap-0.5 tracking-wide">
+              Manage <ArrowUpRight size={14}/>
+            </button>
+          </div>
+          
+          <div className="grid gap-4">
+            {activeTargets.map((target) => {
+              const now = new Date();
+              let start = startOfDay(now);
+              let end = endOfDay(now);
+              if (target.period === 'weekly') {
+                start = startOfWeek(now, { weekStartsOn: 1 });
+                end = endOfWeek(now, { weekStartsOn: 1 });
+              } else if (target.period === 'monthly') {
+                start = startOfMonth(now);
+                end = endOfMonth(now);
+              }
+              
+              const periodTransactions = activeTransactions.filter(t => {
+                const tDate = new Date(t.date);
+                return tDate >= start && tDate <= end;
+              });
+              
+              const achieved = periodTransactions.reduce((sum, t) => sum + (target.category === 'Profits' ? ((t.sales || 0) - (t.expenses || 0)) : (t.sales || 0)), 0);
+              const progress = Math.min((achieved / (target.targetAmount || 1)) * 100, 100);
+
+              return (
+                <div key={target.id} className="bg-gray-50 rounded-2xl p-4 transition-colors hover:bg-gray-100">
+                   <div className="flex justify-between items-center mb-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-gray-900 text-sm capitalize">{target.period} {target.category || 'Sales'}</span>
+                      </div>
+                      <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">{progress.toFixed(1)}%</span>
+                   </div>
+                   <div className="h-2 w-full bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden mb-3">
+                      <div 
+                        className={cn(
+                          "h-full rounded-full transition-all duration-1000",
+                          progress >= 100 ? "bg-green-500" : "bg-emerald-500"
+                        )}
+                        style={{ width: `${progress}%` }}
+                      />
+                   </div>
+                   <div className="flex justify-between items-center text-xs">
+                     <span className="text-gray-500 font-medium tracking-wide">Achieved: <span className="font-bold text-gray-900">UGX {achieved.toLocaleString()}</span></span>
+                     <span className="text-gray-500 font-medium tracking-wide">Target: <span className="font-bold text-gray-900">UGX {target.targetAmount?.toLocaleString()}</span></span>
+                   </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Profit Insights */}
       <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm">

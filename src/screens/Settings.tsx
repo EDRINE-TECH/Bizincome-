@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../store/useStore';
+import { verifyActivationCode } from '../lib/activation';
 import { useNavigate } from 'react-router-dom';
 import { 
   Shield, 
@@ -17,7 +18,9 @@ import {
   Target,
   Tag,
   Calculator,
-  CheckSquare
+  CheckSquare,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 
@@ -65,8 +68,11 @@ const MenuItem = ({
 
 export function Settings() {
   const navigate = useNavigate();
-  const { currentBusiness, settings, updateSettings, updateBusiness, products } = useAppStore();
+  const { currentBusiness, settings, updateSettings, updateBusiness, products, currentUser, updateUser } = useAppStore();
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
+  const [isPinVisible, setIsPinVisible] = useState(false);
+  const [isChangingPin, setIsChangingPin] = useState(false);
+  const [newPin, setNewPin] = useState('');
 
   const [businessForm, setBusinessForm] = useState({
     name: currentBusiness?.name || '',
@@ -92,6 +98,7 @@ export function Settings() {
   });
 
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [newActivationCode, setNewActivationCode] = useState('');
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -137,6 +144,27 @@ export function Settings() {
     updateSettings({ theme });
   };
 
+  const handleUpdateActivationCode = async () => {
+    if (!newActivationCode.trim()) return;
+    const res = await verifyActivationCode(newActivationCode.trim());
+    if (res) {
+      localStorage.setItem('biz_activation_code', newActivationCode.trim());
+      localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
+      // We can also extract the plan if we want
+      try {
+        const payloadStr = atob(newActivationCode.trim());
+        const payload = JSON.parse(payloadStr);
+        if (payload.p) {
+          updateSettings({ planType: payload.p });
+        }
+      } catch(e) {}
+      alert('Activation code updated successfully!');
+      setNewActivationCode('');
+    } else {
+      alert('Invalid activation code.');
+    }
+  };
+
   const toggleSection = (section: string) => {
     if (expandedSection === section) {
       setExpandedSection(null);
@@ -175,7 +203,6 @@ export function Settings() {
           </div>
 
           <div className="bg-gray-50 dark:bg-gray-800/50 -mx-5 -mb-5 px-5 py-6 space-y-4 border-t border-gray-100 dark:border-gray-800 rounded-b-[1.25rem]">
-            <p className="text-[13px] text-gray-500 leading-relaxed font-medium mb-4">To renew or change plan this subscription, contact an authorized provider for an activation code, and enter it below or on the lock screen.</p>
             <h4 className="font-bold text-[16px] text-gray-900 dark:text-white mb-2">Available Plans</h4>
             
             <div className="space-y-0 text-sm border-b border-gray-200 dark:border-gray-700/50 pb-4">
@@ -261,7 +288,7 @@ export function Settings() {
                   <span className="inline-flex items-center px-4 rounded-l-xl border border-r-0 border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800 text-gray-500 sm:text-sm font-bold">
                     +256
                   </span>
-                  <input type="tel" className="flex-1 w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-r-xl px-4 py-3.5 text-[15px] text-gray-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all font-medium" value={businessForm.phone} onChange={e => setBusinessForm({...businessForm, phone: e.target.value})} />
+                  <input type="tel" maxLength={10} className="flex-1 w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-r-xl px-4 py-3.5 text-[15px] text-gray-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all font-medium" value={businessForm.phone} onChange={e => setBusinessForm({...businessForm, phone: e.target.value})} />
                 </div>
               </div>
 
@@ -447,10 +474,72 @@ export function Settings() {
       <MenuItem isExpanded={expandedSection === "security"} onToggle={toggleSection} id="security" icon={Lock} title="Security">
         <div className="space-y-4 pt-3">
           <div>
-            <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Admin PIN</label>
-            <p className="font-mono text-base font-bold text-gray-900 dark:text-white">****</p>
+            <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Current PIN</label>
+            <div className="flex items-center gap-3">
+              <p className="font-mono text-base font-bold text-gray-900 dark:text-white">
+                {isPinVisible ? (currentUser?.pin || "****") : "****"}
+              </p>
+              <button 
+                onClick={() => setIsPinVisible(!isPinVisible)}
+                className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+                title={isPinVisible ? "Hide PIN" : "Show PIN"}
+              >
+                {isPinVisible ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </div>
-          <button className="text-sm text-blue-600 dark:text-blue-400 font-bold hover:underline">Change Admin PIN</button>
+          
+          {!isChangingPin ? (
+            <button 
+              onClick={() => setIsChangingPin(true)}
+              className="text-sm text-blue-600 dark:text-blue-400 font-bold hover:underline"
+            >
+              Change PIN
+            </button>
+          ) : (
+            <div className="space-y-3 pt-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">New PIN</label>
+              <input 
+                type="text" 
+                maxLength={4}
+                value={newPin}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '');
+                  setNewPin(val);
+                }}
+                placeholder="Enter new 4-digit PIN"
+                className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3 text-[15px] text-gray-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all font-mono"
+              />
+              <div className="flex gap-2">
+                <button 
+                  onClick={() => {
+                    if (newPin.length !== 4) {
+                      alert('PIN must be exactly 4 digits');
+                      return;
+                    }
+                    if (currentUser) {
+                      updateUser(currentUser.id, { pin: newPin });
+                      setIsChangingPin(false);
+                      setNewPin('');
+                    }
+                  }}
+                  disabled={!newPin}
+                  className="px-4 py-2 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                >
+                  Save New PIN
+                </button>
+                <button 
+                  onClick={() => {
+                    setIsChangingPin(false);
+                    setNewPin('');
+                  }}
+                  className="px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-sm font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </MenuItem>
 

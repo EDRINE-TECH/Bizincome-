@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useAppStore, Debt } from '../store/useStore';
-import { Plus, CreditCard, Search, Calendar, User, Trash2, CheckCircle2, Phone, MessageSquare, Mail, Filter } from 'lucide-react';
+import { Plus, CreditCard, Search, Calendar, User, Trash2, CheckCircle2, Phone, MessageSquare, Mail, Filter, FileText } from 'lucide-react';
 import { cn, formatCurrencyInput, parseCurrencyInput, formatUgandanPhone } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
+import { InvoiceModal } from '../components/InvoiceModal';
 
 export function Debts() {
   const { debts, addDebt, updateDebt, currentBusiness } = useAppStore();
@@ -22,6 +23,7 @@ export function Debts() {
   const [paymentAmount, setPaymentAmount] = useState('');
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null);
+  const [invoiceDebt, setInvoiceDebt] = useState<Debt | null>(null);
 
   const businessDebts = debts.filter(d => d.businessId === currentBusiness?.id).reverse();
 
@@ -106,12 +108,6 @@ export function Debts() {
     <div className="space-y-5 pb-8 animate-in fade-in zoom-in-95 duration-200">
       {/* Segmented Control */}
       <div className="flex bg-gray-100 dark:bg-gray-800/80 p-1.5 rounded-2xl shadow-inner">
-        <button 
-          onClick={() => navigate('/inventory')}
-          className="flex-1 text-gray-500 dark:text-gray-400 py-2.5 rounded-xl font-semibold text-sm hover:text-gray-700 dark:hover:text-gray-300 transition-colors text-center"
-        >
-          Products
-        </button>
         <button 
           onClick={() => navigate('/suppliers')}
           className="flex-1 text-gray-500 dark:text-gray-400 py-2.5 rounded-xl font-semibold text-sm hover:text-gray-700 dark:hover:text-gray-300 transition-colors text-center"
@@ -237,14 +233,27 @@ export function Debts() {
                   </button>
                 )}
               </div>
-              {d.status !== 'paid' && (
-                <button 
-                  onClick={() => openPaymentModal(d)}
-                  className="px-4 py-2 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-bold rounded-xl hover:bg-black dark:hover:bg-gray-100 transition-colors shadow-lg shadow-gray-900/20 dark:shadow-white/10"
-                >
-                  Make Payment
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {d.type !== 'supplier' && (
+                  <button 
+                    onClick={() => {
+                      setInvoiceDebt(d);
+                    }}
+                    className="px-4 py-2 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-sm font-bold rounded-xl hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors flex items-center gap-2"
+                  >
+                    <FileText size={16} />
+                    Invoice
+                  </button>
+                )}
+                {d.status !== 'paid' && (
+                  <button 
+                    onClick={() => openPaymentModal(d)}
+                    className="px-4 py-2 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-bold rounded-xl hover:bg-black dark:hover:bg-gray-100 transition-colors shadow-lg shadow-gray-900/20 dark:shadow-white/10"
+                  >
+                    Make Payment
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         ))}
@@ -380,6 +389,14 @@ export function Debts() {
             </form>
           </div>
         </div>
+      )}
+
+      {invoiceDebt && currentBusiness && (
+        <InvoiceModal 
+          debt={invoiceDebt} 
+          business={currentBusiness} 
+          onClose={() => setInvoiceDebt(null)} 
+        />
       )}
     </div>
   );

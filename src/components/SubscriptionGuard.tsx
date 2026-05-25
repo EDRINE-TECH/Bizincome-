@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { getDeviceId, verifyActivationCode } from '../lib/activation';
+import { verifyActivationCode } from '../lib/activation';
 import { Lock, AlertTriangle, Key, Shield } from 'lucide-react';
 import { differenceInDays, format, parseISO } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
+import { useAppStore } from '../store/useStore';
 import { Footer } from './Footer';
 
 export function SubscriptionGuard({ children }: { children: React.ReactNode }) {
@@ -14,8 +15,6 @@ export function SubscriptionGuard({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  const deviceId = getDeviceId();
-
   useEffect(() => {
     checkActivation();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -24,7 +23,7 @@ export function SubscriptionGuard({ children }: { children: React.ReactNode }) {
   const checkActivation = async () => {
     const storedCode = localStorage.getItem('biz_activation_code');
     if (storedCode) {
-      const res = await verifyActivationCode(deviceId, storedCode);
+      const res = await verifyActivationCode(storedCode);
       // We assume verifyActivationCode returns a boolean or throws an error.
       // Modifying to match previous signature or standard
       if (res) {
@@ -55,9 +54,10 @@ export function SubscriptionGuard({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const res = await verifyActivationCode(deviceId, inputCode.trim());
+    const res = await verifyActivationCode(inputCode.trim());
     if (res) {
       localStorage.setItem('biz_activation_code', inputCode.trim());
+      localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
       if (!localStorage.getItem('biz_activation_date')) {
         localStorage.setItem('biz_activation_date', new Date().toISOString());
       }
@@ -98,11 +98,6 @@ export function SubscriptionGuard({ children }: { children: React.ReactNode }) {
             <p className="text-gray-500 dark:text-gray-400 mb-6 text-sm">
               Contact System Admin for update so that you can Unlock your BIZincome App
             </p>
-            
-            <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-xl mb-6 border border-gray-200 dark:border-gray-700">
-              <p className="text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-wider font-bold mb-1">This ID for Balance update</p>
-              <p className="text-xl font-mono font-bold text-gray-900 dark:text-white tracking-widest">{deviceId}</p>
-            </div>
 
             <div className="space-y-4 text-left">
                <div>

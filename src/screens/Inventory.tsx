@@ -4,6 +4,7 @@ import { ProductVariant } from '../types';
 import { Plus, Search, Edit2, Trash2, Package, AlertTriangle, FileText, FileType2, RotateCw } from 'lucide-react';
 import { cn, formatCurrency, formatCurrencyInput, parseCurrencyInput, formatUgandanPhone } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
+import { getMaxProductsLimit, getBaseProductsCount } from '../lib/activation';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
@@ -28,6 +29,8 @@ export function Inventory() {
     }
   };
 
+  const [limitReachedError, setLimitReachedError] = useState(false);
+  const [limitValue, setLimitValue] = useState<number>(0);
   const [newProduct, setNewProduct] = useState<Partial<Product>>({
     name: '',
     category: 'General',
@@ -103,6 +106,7 @@ export function Inventory() {
   const [supplierEmail, setSupplierEmail] = useState('');
 
   const handleOpenAddModal = () => {
+    setLimitReachedError(false);
     setEditingId(null);
     setNewProduct({
       name: '',
@@ -127,6 +131,7 @@ export function Inventory() {
   };
 
   const handleEditClick = (p: Product) => {
+    setLimitReachedError(false);
     setEditingId(p.id);
     setNewProduct(p);
     setBuyingPrice(p.costPrice?.toString() || '');
@@ -300,6 +305,16 @@ export function Inventory() {
     if (editingId) {
       updateProduct(editingId, productData);
     } else {
+      const maxLimit = getMaxProductsLimit();
+      const baseCount = getBaseProductsCount();
+      const currentProductsCount = products.filter(p => !p.isArchived && p.businessId === currentBusiness?.id).length;
+      if (currentProductsCount - baseCount >= maxLimit) {
+        setLimitReachedError(true);
+        // Alert is removed in favor of inline error message, but we could also pass the limit to state
+        setLimitValue(maxLimit);
+        return;
+      }
+      setLimitReachedError(false);
       addProduct(productData);
     }
 
@@ -888,6 +903,15 @@ export function Inventory() {
                 {editingId ? "Update Product" : "Save Product"}
               </button>
             </div>
+            
+            {limitReachedError && (
+              <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2">
+                <AlertTriangle size={18} className="text-red-500 mt-0.5 shrink-0" />
+                <p className="text-xs font-semibold text-red-600 leading-relaxed">
+                  Please you have reached your product limit of {limitValue}. Upgrade plan to add more products.
+                </p>
+              </div>
+            )}
           </form>
         </div>
       ) : (

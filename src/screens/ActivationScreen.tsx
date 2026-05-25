@@ -21,12 +21,6 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
       const decoded = atob(codeInput.trim());
       const payload = JSON.parse(decoded);
       
-      const deviceId = localStorage.getItem('deviceId');
-      if (payload.d !== deviceId) {
-        setError('This activation code is for a different device.');
-        return;
-      }
-
       // Calculate expiration
       const duration = payload.t as string;
       const ts = payload.ts as number;
@@ -78,6 +72,8 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
         return;
       }
 
+      localStorage.setItem('biz_activation_code', codeInput.trim());
+      localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
       updateSettings({
         activationCode: codeInput.trim(),
         activationExpiresAt: now.getTime(),
@@ -130,10 +126,6 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
             <Key size={20} />
             Activate App
           </button>
-        </div>
-        
-        <div className="mt-8 text-center text-sm text-gray-400 font-medium">
-          <p>Device ID: <span className="text-gray-900 font-mono tracking-wider ml-1">{localStorage.getItem('deviceId') || 'Generating...'}</span></p>
         </div>
       </div>
     </div>
