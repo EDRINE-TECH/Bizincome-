@@ -78,17 +78,20 @@ Thank you for your business!`;
         <div className="p-8 overflow-y-auto" id="invoice-content">
           <div ref={invoiceRef} className="bg-white p-6 max-w-[800px] mx-auto text-gray-800 font-sans">
             {/* Header */}
-            <div className="flex justify-between items-start mb-8">
-              <div>
+            <div className="mb-6 border-b border-gray-100 pb-6 text-center sm:text-left flex flex-col sm:flex-row items-center sm:items-start justify-between">
+              <div className="flex flex-col items-center sm:items-start">
+                {business.logo && (
+                  <img src={business.logo} alt="Business Logo" className="h-16 w-16 mb-4 object-contain shadow-sm rounded-lg" />
+                )}
                 <h1 className="text-4xl font-black text-gray-900 mb-2">INVOICE</h1>
-                <div className="text-sm space-y-1 text-gray-600 font-medium">
+                <div className="text-sm space-y-1 text-gray-600 font-medium text-center sm:text-left">
                   <p className="text-lg font-bold text-gray-900">{business.name}</p>
                   {business.location && <p>{business.location}</p>}
                   {business.district && <p>{business.district}</p>}
                   <p>Phone: {business.phone || 'N/A'}</p>
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-center sm:text-right mt-6 sm:mt-0">
                 <div className="text-sm text-gray-500 mb-2 font-bold uppercase tracking-widest">Bill To:</div>
                 <div className="text-sm space-y-1 font-medium text-gray-700">
                   <p className="text-lg font-bold text-gray-900">{debt.customerName || debt.name}</p>
@@ -97,8 +100,6 @@ Thank you for your business!`;
                 </div>
               </div>
             </div>
-
-            <div className="h-px bg-gray-200 my-6 w-full" />
 
             {/* Invoice Details */}
             <div className="grid grid-cols-3 gap-6 mb-8 text-sm">

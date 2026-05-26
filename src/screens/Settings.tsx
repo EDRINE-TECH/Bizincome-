@@ -180,7 +180,7 @@ export function Settings() {
           <div className="space-y-4">
             <div>
               <span className="block text-[13px] text-gray-500 mb-1">Current Plan / Tier</span>
-              <span className="font-bold text-[17px] text-gray-900 dark:text-white">{settings?.planType || 'Kiosk / Retail'}</span>
+              <span className="font-bold text-[17px] text-gray-900 dark:text-white">{settings?.planType || 'Free plan'}</span>
             </div>
             
             <div>
@@ -208,25 +208,12 @@ export function Settings() {
             <div className="space-y-0 text-sm border-b border-gray-200 dark:border-gray-700/50 pb-4">
               <div className="flex justify-between items-start">
                 <div>
-                  <div className="font-[500] text-[16px] text-gray-900 dark:text-white">Kiosk / Retail</div>
-                  <div className="text-[13px] text-gray-500 mt-0.5">Perfect for small shops and kiosks</div>
+                  <div className="font-[500] text-[16px] text-gray-900 dark:text-white">Free Plan</div>
+                  <div className="text-[13px] text-gray-500 mt-0.5">Basic features for starters</div>
                 </div>
                 <div className="text-right">
-                  <div className="font-bold text-[16px] text-gray-900 dark:text-white">UGX 10k</div>
-                  <div className="text-[12px] text-gray-500 mt-0.5">/mo</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-0 text-sm border-b border-gray-200 dark:border-gray-700/50 pb-4 pt-2">
-              <div className="flex justify-between items-start">
-                <div>
-                  <div className="font-[500] text-[16px] text-gray-900 dark:text-white">Supermarket / Pharmacy</div>
-                  <div className="text-[13px] text-gray-500 mt-0.5">For mid-sized stores and pharmacies</div>
-                </div>
-                <div className="text-right">
-                  <div className="font-bold text-[16px] text-gray-900 dark:text-white">UGX 25k-30k</div>
-                  <div className="text-[12px] text-gray-500 mt-0.5">/mo</div>
+                  <div className="font-bold text-[16px] text-gray-900 dark:text-white">UGX 0</div>
+                  <div className="text-[12px] text-gray-500 mt-0.5">/month</div>
                 </div>
               </div>
             </div>
@@ -234,19 +221,19 @@ export function Settings() {
             <div className="space-y-0 text-sm pb-2 pt-2">
               <div className="flex justify-between items-start">
                 <div>
-                  <div className="font-[500] text-[16px] text-gray-900 dark:text-white">Wholesale</div>
-                  <div className="text-[13px] text-gray-500 mt-0.5">For large wholesale and distributor businesses</div>
+                  <div className="font-[500] text-[16px] text-gray-900 dark:text-white">Pro Plan</div>
+                  <div className="text-[13px] text-gray-500 mt-0.5">All features included</div>
                 </div>
                 <div className="text-right">
-                  <div className="font-bold text-[16px] text-gray-900 dark:text-white">UGX 50k</div>
-                  <div className="text-[12px] text-gray-500 mt-0.5">/mo</div>
+                  <div className="font-bold text-[16px] text-gray-900 dark:text-white">UGX 100,000</div>
+                  <div className="text-[12px] text-gray-500 mt-0.5">/year</div>
                 </div>
               </div>
             </div>
 
-            <button className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-[500] py-3.5 rounded-xl transition-colors mt-2 text-[15px]">
-              Change / Upgrade Plan
-            </button>
+            <div className="w-full text-center text-[14px] text-gray-500 mt-4 pb-2">
+              Please contact app Admin
+            </div>
           </div>
         </div>
       </MenuItem>

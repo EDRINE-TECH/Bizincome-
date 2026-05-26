@@ -13,7 +13,7 @@ export function AdminGenerator() {
   const [duration, setDuration] = useState('1 Month');
   const [dailyTime, setDailyTime] = useState('12:00');
   const [dailyAmPm, setDailyAmPm] = useState('AM');
-  const [plan, setPlan] = useState('Kiosk / Retail');
+  const [plan, setPlan] = useState('Free plan');
   const [maxProducts, setMaxProducts] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
   
@@ -295,9 +295,8 @@ export function AdminGenerator() {
                 onChange={(e) => setPlan(e.target.value)}
                 className="w-full px-4 py-3.5 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 appearance-none bg-white bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22currentColor%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M5.23%207.21a.75.75%200%20011.06.02L10%2011.168l3.71-3.938a.75.75%200%20111.08%201.04l-4.25%204.5a.75.75%200%2001-1.08%200l-4.25-4.5a.75.75%200%2001.02-1.06z%22%20clip-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E')] bg-no-repeat bg-[position:right_1rem_center] pr-10"
               >
-                <option value="Kiosk / Retail">Kiosk / Retail</option>
-                <option value="Supermarket / Pharmacy">Supermarket / Pharmacy</option>
-                <option value="Wholesale">Wholesale</option>
+                <option value="Free plan">Free plan</option>
+                <option value="Pro plan">Pro plan</option>
               </select>
             </div>
 
