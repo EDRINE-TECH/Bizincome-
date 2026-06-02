@@ -1,23 +1,126 @@
-import React, { useState } from 'react';
-import { useAppStore } from '../store/useStore';
-import { PinLock } from './PinLock';
-import { UserCircle2, Shield, ArrowLeft, Eye, EyeOff } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { EmployeeLoginModal } from '../components/EmployeeLoginModal';
-import { ActivationScreen } from './ActivationScreen';
-import { ChangeMasterPinModal } from '../components/ChangeMasterPinModal';
+import React, { useState, useEffect } from "react";
+import { useAppStore } from "../store/useStore";
+import { PinLock } from "./PinLock";
+import { UserCircle2, Shield, ArrowLeft, Eye, EyeOff, Building2, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { EmployeeLoginModal } from "../components/EmployeeLoginModal";
+import { ActivationScreen } from "./ActivationScreen";
+import { ChangeMasterPinModal } from "../components/ChangeMasterPinModal";
+import { verifyPin } from "../lib/auth";
 
 export function LoginScreen() {
-  const { users, businesses, login, verifyAdminPin, updateSettings } = useAppStore();
+  const { users, businesses, login, verifyAdminPin, updateSettings, addBusiness, addUser, resetData, joinBusiness } =
+    useAppStore();
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
+  const [verifiedUserPin, setVerifiedUserPin] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [showActivation, setShowActivation] = useState(false);
+  const [showNewBusiness, setShowNewBusiness] = useState(false);
+  const [targetBusinessId, setTargetBusinessId] = useState<string | null>(null);
+  const [showJoinBusiness, setShowJoinBusiness] = useState(false);
+  const [codeGenerated, setCodeGenerated] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [existingActivationCode, setExistingActivationCode] = useState('');
+  const [existingActivationError, setExistingActivationError] = useState('');
+
+  const [businessForm, setBusinessForm] = useState(() => {
+    const saved = localStorage.getItem('newBusinessFormDraft');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch(e) {}
+    }
+    return { name: '', location: '', district: '', phone: '', ownerName: '', activationCode: '' };
+  });
+
+  useEffect(() => {
+    localStorage.setItem('newBusinessFormDraft', JSON.stringify(businessForm));
+  }, [businessForm]);
+
+  const [pendingActivation, setPendingActivation] = useState<{ bId: string, payload: any, newBizId: string } | null>(null);
   
+  const handleActivateApp = () => {
+    if (!businessForm.ownerName.trim()) {
+      alert("Please enter the owner's name");
+      return;
+    }
+    if (!businessForm.activationCode) {
+      alert("Please paste the activation code");
+      return;
+    }
+
+    try {
+      const decoded = atob(businessForm.activationCode.trim());
+      const payload = JSON.parse(decoded);
+
+      const bId = payload.bId;
+      if (!bId) {
+        alert("Invalid activation code (no business ID found)");
+        return;
+      }
+
+      // 1. Calculate Expiry
+      const duration = payload.t as string;
+      const ts = payload.ts as number;
+      const now = new Date(ts);
+      if (duration.startsWith('Daily')) {
+        const parts = duration.split(' ');
+        if (parts.length >= 3) {
+          const time = parts[1];
+          const amPm = parts[2];
+          const [hoursStr, minutesStr] = time.split(':');
+          let hours = parseInt(hoursStr, 10);
+          if (amPm === 'PM' && hours !== 12) hours += 12;
+          if (amPm === 'AM' && hours === 12) hours = 0;
+          now.setDate(now.getDate() + 1);
+          now.setHours(hours, parseInt(minutesStr, 10), 0, 0);
+        } else {
+          now.setDate(now.getDate() + 1);
+        }
+      } else if (duration.startsWith('Custom:')) {
+        const toPartMatch = duration.match(/to\s+(\d{4}-\d{2}-\d{2})\s+(\d+):(\d+)\s+(AM|PM)/i);
+        if (toPartMatch) {
+          const dateStr = toPartMatch[1];
+          let hrs = parseInt(toPartMatch[2], 10);
+          const mins = parseInt(toPartMatch[3], 10);
+          const ampm = toPartMatch[4].toUpperCase();
+          if (ampm === 'PM' && hrs !== 12) hrs += 12;
+          if (ampm === 'AM' && hrs === 12) hrs = 0;
+          const dt = new Date(`${dateStr}T00:00:00`);
+          dt.setHours(hrs, mins, 0, 0);
+          now.setTime(dt.getTime());
+        }
+      } else if (duration === '1 Month') now.setMonth(now.getMonth() + 1);
+      else if (duration === '3 Months') now.setMonth(now.getMonth() + 3);
+      else if (duration === '6 Months') now.setMonth(now.getMonth() + 6);
+      else if (duration === '1 Year') now.setFullYear(now.getFullYear() + 1);
+      else if (duration === 'Lifetime') now.setFullYear(now.getFullYear() + 100);
+      else {
+        alert("Invalid duration format.");
+        return;
+      }
+
+      if (now.getTime() < Date.now()) {
+        alert("This activation code has already expired.");
+        return;
+      }
+
+      // Hide the form, and set pending activation to show PIN setup
+      setShowNewBusiness(false);
+      setPendingActivation({ bId, payload, newBizId: bId });
+    } catch(e) {
+      alert("Invalid activation code format.");
+    }
+  };
+
   // Admin Login State
   const [showAdminAccess, setShowAdminAccess] = useState(false);
   const [showAdminPinModal, setShowAdminPinModal] = useState(false);
-  const [adminPinInput, setAdminPinInput] = useState('');
+  const [adminPinInput, setAdminPinInput] = useState("");
+
+  const [createdBusinessCode, setCreatedBusinessCode] = useState<string | null>(null);
+  const [isCopied, setIsCopied] = useState(false);
   const [pinVisible, setPinVisible] = useState(false);
   const [adminError, setAdminError] = useState(false);
 
@@ -26,7 +129,7 @@ export function LoginScreen() {
   const handleAdminLogin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (verifyAdminPin(adminPinInput)) {
-      navigate('/admin');
+      navigate("/admin");
     } else {
       setAdminError(true);
       setTimeout(() => setAdminError(false), 1000);
@@ -34,37 +137,223 @@ export function LoginScreen() {
   };
 
   const handleUnlock = (pin: string) => {
-    if (!selectedUserId) return;
+    if (!selectedUserId) return false;
     const currentUsers = useAppStore.getState().users;
-    const user = currentUsers.find(u => u.id === selectedUserId);
-    if (!user || user.pin !== pin) {
+    const user = currentUsers.find((u) => u.id === selectedUserId);
+    if (!user) return false;
+
+    let isValid = false;
+    if (
+      user.pin.startsWith("$2a$") ||
+      user.pin.startsWith("$2b$") ||
+      user.pin.startsWith("$2y$")
+    ) {
+      isValid = verifyPin(pin, user.pin);
+    } else {
+      isValid = user.pin === pin;
+    }
+
+    if (!isValid) {
       setError(true);
       setTimeout(() => setError(false), 1000);
-      return;
+      return false;
     }
     setVerifiedUserId(selectedUserId);
+    setVerifiedUserPin(pin);
+    return true;
   };
 
   const handleConfirmLogin = () => {
-    if (!verifiedUserId) return;
-    const user = users.find(u => u.id === verifiedUserId);
+    if (!verifiedUserId || !verifiedUserPin) return;
+    const user = users.find((u) => u.id === verifiedUserId);
     if (!user) return;
-    login(user.id, user.pin);
-    navigate('/');
+    login(user.id, verifiedUserPin, targetBusinessId || undefined);
+    navigate("/");
   };
 
+  if (pendingActivation) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-[2rem] p-8 shadow-sm border border-gray-100 animate-in fade-in zoom-in-95 duration-200 text-center">
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Create New PIN</h2>
+          <p className="text-gray-500 mb-8">Set a 4-digit PIN for {businessForm.ownerName}</p>
+          
+          <div className="flex justify-center mb-8">
+            <div className="flex space-x-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className={`w-4 h-4 rounded-full transition-all duration-300 ${
+                    adminPinInput.length > i ? 'bg-blue-600 scale-110' : 'bg-gray-200'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4 mb-8 max-w-[280px] mx-auto">
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+              <button
+                key={num}
+                onClick={() => {
+                  if (adminPinInput.length < 4) {
+                    const newPin = adminPinInput + num.toString();
+                    setAdminPinInput(newPin);
+                    
+                    if (newPin.length === 4) {
+                      // Finalize Activation
+                      const { bId, payload } = pendingActivation;
+                      
+                      const newOwnerId = `OWN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+                      
+                      const finalOwnerId = addUser({
+                       id: newOwnerId,
+                       name: businessForm.ownerName,
+                       role: 'owner',
+                       pin: newPin,
+                       businessIds: [bId]
+                      } as any);
+
+                      const newBizId = addBusiness({
+                        id: bId,
+                        name: payload.s || businessForm.name || 'Activated Business',
+                        location: payload.l || businessForm.location || '',
+                        district: payload.c || businessForm.district || '',
+                        phone: businessForm.phone,
+                        ownerId: finalOwnerId
+                      });
+
+                      if (newBizId) {
+                        localStorage.setItem('biz_activation_code', businessForm.activationCode.trim());
+                        localStorage.setItem('biz_activation_base_products', (payload.np === 'Unlimited' ? '999999' : String(payload.np || 0)));
+                        
+                        useAppStore.getState().setCurrentBusiness(newBizId);
+
+                        updateSettings({
+                          activationCode: businessForm.activationCode.trim(),
+                          activationExpiresAt: payload.exp || payload.ts + (30*24*60*60*1000)
+                        });
+
+                        setBusinessForm({ name: '', location: '', district: '', phone: '', ownerName: '', activationCode: '' });
+                        sessionStorage.removeItem('newBusinessFormDraft');
+                        
+                        setPendingActivation(null);
+                        
+                        // We generated a new user and pin, so we can directly log them in bypassing the PIN lock for the first time
+                        // Or we can just set them as selected and let them type the pin they just created.
+                        setTargetBusinessId(newBizId);
+                        setSelectedUserId(finalOwnerId);
+                        
+                        alert("App Activated Successfully for New Business! Please re-enter the PIN you just created.");
+                      }
+                    }
+                  }
+                }}
+                className="w-16 h-16 rounded-full bg-gray-50 hover:bg-gray-100 text-gray-900 text-2xl font-semibold flex items-center justify-center transition-colors active:bg-gray-200 mx-auto"
+              >
+                {num}
+              </button>
+            ))}
+            <div className="col-start-2">
+              <button
+                onClick={() => {
+                  if (adminPinInput.length < 4) {
+                    const newPin = adminPinInput + '0';
+                    setAdminPinInput(newPin);
+                    
+                    if (newPin.length === 4) {
+                      // Finalize Activation
+                      const { bId, payload } = pendingActivation;
+                      
+                      const newOwnerId = `OWN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+                      
+                      const finalOwnerId = addUser({
+                       id: newOwnerId,
+                       name: businessForm.ownerName,
+                       role: 'owner',
+                       pin: newPin,
+                       businessIds: [bId]
+                      } as any);
+
+                      const newBizId = addBusiness({
+                        id: bId,
+                        name: payload.s || businessForm.name || 'Activated Business',
+                        location: payload.l || businessForm.location || '',
+                        district: payload.c || businessForm.district || '',
+                        phone: businessForm.phone,
+                        ownerId: finalOwnerId
+                      });
+
+                      if (newBizId) {
+                        localStorage.setItem('biz_activation_code', businessForm.activationCode.trim());
+                        localStorage.setItem('biz_activation_base_products', (payload.np === 'Unlimited' ? '999999' : String(payload.np || 0)));
+                        
+                        useAppStore.getState().setCurrentBusiness(newBizId);
+
+                        updateSettings({
+                          activationCode: businessForm.activationCode.trim(),
+                          activationExpiresAt: payload.exp || payload.ts + (30*24*60*60*1000)
+                        });
+
+                        setBusinessForm({ name: '', location: '', district: '', phone: '', ownerName: '', activationCode: '' });
+                        localStorage.removeItem('newBusinessFormDraft');
+                        
+                        setPendingActivation(null);
+                        
+                        setTargetBusinessId(newBizId);
+                        setSelectedUserId(finalOwnerId);
+                        
+                        alert("App Activated Successfully for New Business! Please re-enter the PIN you just created.");
+                      }
+                    }
+                  }
+                }}
+                className="w-16 h-16 rounded-full bg-gray-50 hover:bg-gray-100 text-gray-900 text-2xl font-semibold flex items-center justify-center transition-colors active:bg-gray-200 mx-auto"
+              >
+                0
+              </button>
+            </div>
+            <div>
+              <button
+                onClick={() => setAdminPinInput(prev => prev.slice(0, -1))}
+                className="w-16 h-16 rounded-full bg-red-50 text-red-500 hover:bg-red-100 text-sm font-semibold flex items-center justify-center transition-colors active:bg-red-200 mx-auto"
+              >
+                DEL
+              </button>
+            </div>
+          </div>
+          
+          <button
+            onClick={() => {
+              setPendingActivation(null);
+              setAdminPinInput('');
+              setShowNewBusiness(true);
+            }}
+            className="text-gray-400 hover:text-gray-600 font-medium"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (verifiedUserId) {
-    const user = users.find(u => u.id === verifiedUserId);
-    const business = user ? businesses.find(b => user.businessIds.includes(b.id)) : null;
-    
+    const user = users.find((u) => u.id === verifiedUserId);
+    const business = user
+      ? businesses.find((b) => targetBusinessId ? b.id === targetBusinessId : (user.businessIds || []).includes(b.id))
+      : null;
+
     if (user && business) {
       return (
-        <EmployeeLoginModal 
+        <EmployeeLoginModal
           user={user}
           business={business}
           onCancel={() => {
             setVerifiedUserId(null);
+            setVerifiedUserPin(null);
             setSelectedUserId(null);
+            setTargetBusinessId(null);
           }}
           onConfirm={handleConfirmLogin}
         />
@@ -83,32 +372,41 @@ export function LoginScreen() {
           <ChangeMasterPinModal onClose={() => setShowAdminPinModal(false)} />
         )}
         <div className="max-w-md w-full bg-white rounded-[2rem] p-8 shadow-sm border border-gray-100 animate-in fade-in zoom-in-95 duration-200">
-          <button 
+          <button
             onClick={() => {
               setShowAdminAccess(false);
-              setAdminPinInput('');
+              setAdminPinInput("");
               setAdminError(false);
-            }} 
+            }}
             className="mb-8 text-gray-500 hover:text-gray-900 transition-colors"
           >
             <ArrowLeft size={24} />
           </button>
-          
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Admin Access</h1>
-          <p className="text-gray-500 mb-8">Enter master PIN to generate activation codes.</p>
-          
+
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            Admin Access
+          </h1>
+          <p className="text-gray-500 mb-8">
+            Enter master PIN to generate activation codes.
+          </p>
+
           <form onSubmit={handleAdminLogin}>
             <div className="relative mb-8">
-              <input 
-                type={pinVisible ? "text" : "password"} 
-                className={"w-full px-6 py-4 rounded-2xl border text-center tracking-widest text-lg font-bold outline-none transition-all " + (adminError ? "border-red-500 text-red-500 bg-red-50 animate-shake" : "border-gray-200 bg-gray-50 focus:border-blue-500 focus:bg-white")}
+              <input
+                type={pinVisible ? "text" : "password"}
+                className={
+                  "w-full px-6 py-4 rounded-2xl border text-center tracking-widest text-lg font-bold outline-none transition-all " +
+                  (adminError
+                    ? "border-red-500 text-red-500 bg-red-50 animate-shake"
+                    : "border-gray-200 bg-gray-50 focus:border-blue-500 focus:bg-white")
+                }
                 placeholder="• • • • • •"
                 value={adminPinInput}
                 onChange={(e) => setAdminPinInput(e.target.value)}
                 maxLength={6}
                 autoFocus
               />
-              <button 
+              <button
                 type="button"
                 onClick={() => setPinVisible(!pinVisible)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-2"
@@ -116,17 +414,17 @@ export function LoginScreen() {
                 {pinVisible ? <EyeOff size={20} /> : <Eye size={20} />}
               </button>
             </div>
-            
-            <button 
+
+            <button
               type="submit"
               className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg py-4 rounded-2xl transition-all shadow-lg shadow-blue-500/20 active:scale-[0.98] mb-8"
             >
               Login
             </button>
-            
+
             <div className="pt-8 border-t border-gray-100 text-center">
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => setShowAdminPinModal(true)}
                 className="text-xs font-bold text-gray-400 hover:text-gray-600 tracking-widest uppercase transition-colors"
               >
@@ -140,17 +438,16 @@ export function LoginScreen() {
   }
 
   if (selectedUserId) {
-    const user = users.find(u => u.id === selectedUserId);
+    const user = users.find((u) => u.id === selectedUserId);
     if (!user) {
-      setSelectedUserId(null);
+      setTimeout(() => setSelectedUserId(null), 0);
       return null;
     }
     return (
-      <PinLock 
-        correctPin={user.pin} 
-        onUnlock={(enteredPin) => handleUnlock(enteredPin)} 
+      <PinLock
+        onUnlock={(enteredPin) => handleUnlock(enteredPin)}
         user={user}
-        onBack={() => setSelectedUserId(null)}
+        onBack={() => { setSelectedUserId(null); setTargetBusinessId(null); }}
       />
     );
   }
@@ -161,43 +458,367 @@ export function LoginScreen() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4 relative">
-      <button 
+      <button
         onClick={() => setShowAdminAccess(true)}
         className="absolute top-6 right-6 p-3 bg-white text-gray-400 hover:text-blue-600 rounded-full shadow-sm border border-gray-100 hover:border-blue-200 transition-all"
         title="Admin Setup"
       >
         <Shield size={24} />
       </button>
-      
+
       <div className="max-w-md w-full">
-        <h1 className="text-3xl font-bold text-center text-gray-900 mb-8">Who is signing in?</h1>
-        <div className="grid grid-cols-2 gap-4 mb-10">
-          {users.map(u => (
+        {users.length > 0 ? (
+          <>
+            <h1 className="text-3xl font-bold text-center text-gray-900 mb-8">
+              Who is signing in?
+            </h1>
+            <div className="grid grid-cols-2 gap-4 mb-10">
+              {users.map((u) => (
+                <button
+                  key={u.id}
+                  onClick={() => setSelectedUserId(u.id)}
+                  className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:border-blue-500 hover:shadow-md transition-all flex flex-col items-center gap-3"
+                >
+                  <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center">
+                    <UserCircle2 size={32} />
+                  </div>
+                  <div className="text-center">
+                    <p className="font-bold text-gray-900">{u.name}</p>
+                    <p className="text-xs text-gray-500 capitalize">{u.role}</p>
+                    {u.businessIds && u.businessIds.length > 0 && (
+                      <p className="text-[10px] text-gray-400 mt-1 max-w-[120px] truncate">
+                        {businesses.find(b => b.id === u.businessIds[0])?.name || 'Unknown Business'}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+            
+            <div className="text-center pb-8">
+              <button 
+                onClick={() => {
+                  if (window.confirm("Are you sure you want to completely wipe all test businesses and app data and start fresh? This cannot be undone.")) {
+                    resetData();
+                  }
+                }} 
+                className="text-red-400 hover:text-red-600 text-sm font-bold transition-colors underline"
+              >
+                Reset All App Data
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="text-center mb-10 bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
+            <div className="w-20 h-20 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Building2 size={40} />
+            </div>
+            <h1 className="text-3xl font-bold text-gray-900 mb-4">
+              Welcome to BizIncome
+            </h1>
+            <p className="text-gray-500 mb-6">
+              To get started, please setup your new business profile and activate the app.
+            </p>
             <button
-              key={u.id}
-              onClick={() => setSelectedUserId(u.id)}
-              className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:border-blue-500 hover:shadow-md transition-all flex flex-col items-center gap-3"
+              onClick={() => setShowNewBusiness(true)}
+              className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all flex items-center justify-center mx-auto gap-2 w-full"
             >
-              <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center">
-                <UserCircle2 size={32} />
-              </div>
-              <div className="text-center">
-                <p className="font-bold text-gray-900">{u.name}</p>
-                <p className="text-xs text-gray-500 capitalize">{u.role}</p>
-              </div>
+              <Building2 size={20} />
+              Setup New Business
             </button>
-          ))}
-        </div>
-        
-        <div className="text-center">
-          <button 
-            onClick={() => setShowActivation(true)}
-            className="text-xs font-bold text-gray-400 hover:text-blue-500 transition-colors uppercase tracking-widest"
-          >
-            Activate App
-          </button>
+            <button
+              onClick={() => setShowJoinBusiness(true)}
+              className="mt-4 bg-white hover:bg-gray-50 border-2 border-blue-600 text-blue-600 font-bold py-4 px-8 rounded-xl active:scale-[0.98] transition-all flex items-center justify-center mx-auto gap-2 w-full"
+            >
+              <Building2 size={20} />
+              Activate existing business
+            </button>
+          </div>
+        )}
+
+        <div className="text-center flex flex-col items-center justify-center gap-4">
+          {users.length > 0 && (
+            <>
+              <button
+                onClick={() => setShowJoinBusiness(true)}
+                className="text-xs font-bold text-gray-400 hover:text-blue-500 transition-colors uppercase tracking-widest flex items-center gap-1"
+              >
+                <Building2 size={12} />
+                Activate existing business
+              </button>
+              <button
+                onClick={() => setShowNewBusiness(true)}
+                className="text-xs font-bold text-gray-400 hover:text-blue-500 transition-colors uppercase tracking-widest flex items-center gap-1"
+              >
+                <Building2 size={12} />
+                New Business
+              </button>
+            </>
+          )}
         </div>
       </div>
+
+      {showJoinBusiness && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-[2rem] w-full max-w-md p-6 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-gray-900">Activate Existing Business</h2>
+              <button 
+                onClick={() => {
+                  setShowJoinBusiness(false);
+                  setCodeGenerated(false);
+                  setCopied(false);
+                }}
+                className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {!codeGenerated ? (
+                <>
+                  <p className="text-gray-600 text-sm mb-2">Click below to generate your business code. Send this code to the admin to get an activation code.</p>
+                  <button 
+                    onClick={() => setCodeGenerated(true)}
+                    className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all"
+                  >
+                    Generate existing business code
+                  </button>
+                </>
+              ) : (
+                <div className="text-center space-y-4">
+                  <p className="text-gray-600 text-sm mb-2">Your Business Code:</p>
+                  <div className="bg-gray-100 rounded-xl p-4 mb-4">
+                    <p className="text-2xl font-mono font-bold tracking-widest text-gray-900">
+                      {businesses.length > 0 ? businesses[0].id : 'NO-BUSINESS'}
+                    </p>
+                  </div>
+                  <button 
+                    onClick={() => {
+                      navigator.clipboard.writeText(businesses.length > 0 ? businesses[0].id : '');
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                    className={`w-full text-white font-bold py-4 rounded-xl shadow-lg active:scale-[0.98] transition-all ${
+                      copied 
+                        ? 'bg-green-500 hover:bg-green-600 shadow-green-500/20' 
+                        : 'bg-[#1F66FF] hover:bg-blue-700 shadow-blue-500/20'
+                    }`}
+                  >
+                    {copied ? 'Code copied!' : 'Copy'}
+                  </button>
+                </div>
+              )}
+
+              <div className="border-t border-gray-100 pt-6 mt-6">
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">PASTE ACTIVATION CODE</label>
+                <input 
+                  type="text" 
+                  className="w-full bg-blue-50/30 border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-bold tracking-widest text-[#1F66FF] mb-2" 
+                  value={existingActivationCode} 
+                  onChange={e => {
+                    setExistingActivationCode(e.target.value);
+                    setExistingActivationError('');
+                  }}
+                  placeholder="Paste activation code from admin"
+                />
+                {existingActivationError && (
+                  <p className="text-red-500 text-xs font-bold mb-4">{existingActivationError}</p>
+                )}
+                <button 
+                  onClick={() => {
+                     if (!existingActivationCode.trim()) {
+                       setExistingActivationError('Please paste an activation code');
+                       return;
+                     }
+                     try {
+                       const decoded = atob(existingActivationCode.trim());
+                       const payload = JSON.parse(decoded);
+                       
+                       if (payload && payload.bId) {
+                         const existingBiz = businesses.find(b => b.id.toUpperCase() === payload.bId.toUpperCase());
+                         if (existingBiz) {
+                           localStorage.setItem('biz_activation_code', existingActivationCode.trim());
+                           localStorage.setItem('biz_activation_base_products', (payload.np === 'Unlimited' ? '999999' : String(payload.np || 0)));
+                           
+                           useAppStore.getState().setCurrentBusiness(existingBiz.id);
+                           
+                           updateSettings({
+                             activationCode: existingActivationCode.trim(),
+                             activationExpiresAt: payload.exp || payload.ts + (30*24*60*60*1000)
+                           });
+                           
+                           alert('Business activated successfully!');
+                           setShowJoinBusiness(false);
+                           setExistingActivationCode('');
+                         } else {
+                           setExistingActivationError('This activation code is not for your existing business.');
+                         }
+                       } else {
+                         setExistingActivationError('Invalid activation code format.');
+                       }
+                     } catch (err) {
+                       setExistingActivationError('Invalid activation code.');
+                     }
+                  }}
+                  className="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-green-500/20 active:scale-[0.98] transition-all"
+                >
+                  Activate Business
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showNewBusiness && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-[2rem] w-full max-w-md p-6 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-gray-900">{createdBusinessCode ? 'Business Created' : 'New Business'}</h2>
+              <button 
+                onClick={() => {
+                  setShowNewBusiness(false);
+                  setCreatedBusinessCode(null);
+                  setIsCopied(false);
+                }}
+                className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {createdBusinessCode ? (
+              <div className="text-center py-6">
+                <div className="w-16 h-16 bg-green-100 text-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Shield size={32} />
+                </div>
+                <h3 className="text-lg font-bold text-gray-900 mb-2">Business Profile Created!</h3>
+                <p className="text-sm text-gray-500 mb-6">Here is your unique business code. Please copy and save it securely.</p>
+                
+                <div className="bg-gray-50 p-4 border border-gray-200 rounded-xl mb-6">
+                  <div className="text-3xl font-black tracking-widest text-[#1F66FF] mb-3">{createdBusinessCode}</div>
+                  <button 
+                    onClick={() => {
+                      navigator.clipboard.writeText(createdBusinessCode);
+                      setIsCopied(true);
+                      setTimeout(() => setIsCopied(false), 3000);
+                    }}
+                    className={`px-6 py-2.5 rounded-lg text-sm font-bold transition-colors ${isCopied ? 'bg-green-500 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'}`}
+                  >
+                    {isCopied ? 'Copied!' : 'Copy Code'}
+                  </button>
+                </div>
+
+                <button 
+                  onClick={() => {
+                    setShowNewBusiness(false);
+                    setCreatedBusinessCode(null);
+                    setIsCopied(false);
+                  }}
+                  className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              if (!businessForm.ownerName.trim()) {
+                alert('Please enter an owner name');
+                return;
+              }
+              if (!businessForm.name.trim()) {
+                alert('Please enter a business name');
+                return;
+              }
+              
+              // Generate the business code locally. Do NOT save to store yet.
+              const prefix = businessForm.name.replace(/[^a-zA-Z0-9]/g, '').substring(0, 3).toUpperCase();
+              const randStr = Math.random().toString(36).substring(2, 8).toUpperCase();
+              const newBizId = (prefix + randStr).substring(0, 8).padEnd(8, 'X');
+              
+              setCreatedBusinessCode(newBizId);
+            }} className="space-y-4">
+              
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">OWNER NAME</label>
+                <input 
+                  type="text" 
+                  required 
+                  className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium" 
+                  value={businessForm.ownerName} 
+                  onChange={e => setBusinessForm({...businessForm, ownerName: e.target.value})} 
+                  placeholder="Enter owner's full name"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">BUSINESS NAME</label>
+                <input type="text" required className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium" value={businessForm.name} onChange={e => setBusinessForm({...businessForm, name: e.target.value})} />
+              </div>
+              
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">LOCATION</label>
+                <input type="text" className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium" value={businessForm.location} onChange={e => setBusinessForm({...businessForm, location: e.target.value})} />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">DISTRICT/CITY/AREA</label>
+                <input type="text" className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium" value={businessForm.district} onChange={e => setBusinessForm({...businessForm, district: e.target.value})} />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">CONTACT NUMBER</label>
+                <div className="flex shadow-sm rounded-xl">
+                  <span className="inline-flex items-center px-4 rounded-l-xl border border-r-0 border-gray-200 bg-gray-50 text-gray-500 sm:text-sm font-bold">
+                    +256
+                  </span>
+                  <input type="tel" maxLength={10} className="flex-1 w-full bg-white border border-gray-200 rounded-r-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium" value={businessForm.phone} onChange={e => setBusinessForm({...businessForm, phone: e.target.value})} />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">NEW ACCOUNT ACTIVATION CODE</label>
+                <div className="relative">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+                    <Shield size={20} />
+                  </div>
+                  <input type="text" className="w-full bg-blue-50/30 border border-gray-200 rounded-xl pl-11 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-bold tracking-widest text-[#1F66FF]" value={businessForm.activationCode} onChange={e => {
+                    const val = e.target.value;
+                    let newForm = { ...businessForm, activationCode: val };
+                    try {
+                      const decoded = atob(val.trim());
+                      const payload = JSON.parse(decoded);
+                      if (payload && payload.s) {
+                         newForm.name = payload.s;
+                         if (payload.l) newForm.location = payload.l;
+                         if (payload.c) newForm.district = payload.c;
+                      }
+                    } catch(err) {}
+                    setBusinessForm(newForm);
+                  }} placeholder="Paste Activation Code here" />
+                </div>
+              </div>
+
+              <div className="pt-4 space-y-3">
+                <button type="submit" className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all">
+                  Generate Business Code
+                </button>
+                <button 
+                  type="button" 
+                  onClick={handleActivateApp}
+                  className="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-green-500/20 active:scale-[0.98] transition-all"
+                >
+                  Activate App
+                </button>
+              </div>
+            </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -222,6 +222,36 @@ export function Dashboard() {
     });
   }, [activeDebts]);
 
+  // Product Expiry Alert
+  const expiryAlerts = useMemo(() => {
+    const alerts: { product: string; daysLeft: number; threshold: string; expiryDate: string }[] = [];
+    activeProducts.forEach(p => {
+      if (p.expiryDate) {
+        const expiry = new Date(p.expiryDate);
+        const today = new Date();
+        expiry.setHours(0,0,0,0);
+        today.setHours(0,0,0,0);
+        
+        const diffTime = expiry.getTime() - today.getTime();
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        
+        if (diffDays <= 365) {
+          let threshold = '';
+          if (diffDays < 0) threshold = 'Expired';
+          else if (diffDays <= 1) threshold = '1 day';
+          else if (diffDays <= 3) threshold = '3 days';
+          else if (diffDays <= 21) threshold = '3 weeks';
+          else if (diffDays <= 30) threshold = '1 month';
+          else threshold = '1 year';
+          
+          alerts.push({ product: p.name, daysLeft: diffDays, threshold, expiryDate: p.expiryDate });
+        }
+      }
+    });
+    // Sort by days left (closest first)
+    return alerts.sort((a, b) => a.daysLeft - b.daysLeft);
+  }, [activeProducts]);
+
   return (
     <div className="pb-10 pt-2 space-y-6">
       <div className="flex items-center justify-between mb-4">
@@ -303,6 +333,27 @@ export function Dashboard() {
                 </div>
                 <div className="text-right">
                   <p className="font-bold text-orange-900">UGX {(d.amount || 0).toLocaleString()}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {expiryAlerts.length > 0 && (
+        <div className="bg-purple-50 border border-purple-200 rounded-[1.25rem] p-4 flex flex-col gap-3 mb-6">
+          <h3 className="text-purple-800 font-bold flex items-center gap-2 text-sm">
+            <span>⚠️</span> Product Expiry Alerts
+          </h3>
+          <div className="space-y-2 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
+            {expiryAlerts.map((alert, i) => (
+              <div key={i} className="bg-white/60 p-3 rounded-lg flex justify-between items-center text-sm">
+                <div>
+                  <p className="font-bold text-purple-900">{alert.product}</p>
+                  <p className="text-xs text-purple-700 mt-0.5">Expiring in: {alert.threshold}</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-medium text-purple-800 text-xs">{new Date(alert.expiryDate).toLocaleDateString()}</p>
                 </div>
               </div>
             ))}
@@ -670,10 +721,7 @@ export function Dashboard() {
         </div>
       </div>
 
-      <div className="py-10 text-center flex justify-center flex-col items-center">
-        <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Bizincome v1.0</p>
-        <p className="text-[9px] text-gray-300 font-bold tracking-widest">@ AKAMPULIRA EDRINE EDDYMAN</p>
-      </div>
+      <div className="py-2"></div>
     </div>
   );
 }

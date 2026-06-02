@@ -24,6 +24,14 @@ export function SetupScreen() {
   const [businessLocation, setBusinessLocation] = useState('');
   const [businessDistrict, setBusinessDistrict] = useState('');
 
+  // Join existing
+  const [setupMode, setSetupMode] = useState<'create' | 'join'>('create');
+  const [joinBusinessId, setJoinBusinessId] = useState('');
+  const [isJoining, setIsJoining] = useState(false);
+  const [joinError, setJoinError] = useState('');
+
+  const { joinBusiness } = useAppStore();
+
   const handleVerifyLicense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activationCode.trim()) {
@@ -63,6 +71,25 @@ export function SetupScreen() {
     );
 
     navigate('/');
+  };
+
+  const handleJoinBusiness = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!joinBusinessId.trim()) return;
+    setIsJoining(true);
+    setJoinError('');
+    try {
+      const success = await joinBusiness(joinBusinessId.trim());
+      if (success) {
+        navigate('/');
+      } else {
+        setJoinError('Could not find business with that ID or failed to sync.');
+      }
+    } catch (err) {
+      setJoinError('Anerror occurred while joining.');
+    } finally {
+      setIsJoining(false);
+    }
   };
 
   const currentYear = new Date().getFullYear();
@@ -112,101 +139,155 @@ export function SetupScreen() {
             </button>
           </form>
         ) : (
-          <form onSubmit={handleSetup} className="space-y-5 animate-in slide-in-from-right-4">
+          <div className="animate-in slide-in-from-right-4">
             <div className="bg-green-50 text-green-700 p-3 rounded-xl text-center text-sm font-semibold mb-6 flex items-center justify-center border border-green-100">
                <CheckCircle2 size={16} className="mr-2" /> License Verified
             </div>
 
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Shop/Business Name *</label>
-              <div className="relative">
-                <Building2 size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  required
-                  value={businessName}
-                  onChange={(e) => setBusinessName(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
-                  placeholder="e.g. My Supermarket"
-                />
-              </div>
+            <div className="flex bg-gray-100 rounded-xl p-1 mb-8">
+              <button 
+                onClick={() => setSetupMode('create')}
+                className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${setupMode === 'create' ? 'bg-white shadow border border-gray-200 text-blue-600' : 'text-gray-500 hover:text-gray-900'}`}
+              >
+                Create New
+              </button>
+              <button 
+                onClick={() => setSetupMode('join')}
+                className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${setupMode === 'join' ? 'bg-white shadow border border-gray-200 text-blue-600' : 'text-gray-500 hover:text-gray-900'}`}
+              >
+                Sync with Phone
+              </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Town/City *</label>
-                <input
-                  type="text"
-                  required
-                  value={businessDistrict}
-                  onChange={(e) => setBusinessDistrict(e.target.value)}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
-                  placeholder="e.g. Kampala"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Specific Area</label>
-                <input
-                  type="text"
-                  value={businessLocation}
-                  onChange={(e) => setBusinessLocation(e.target.value)}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
-                  placeholder="e.g. Kyanja"
-                />
-              </div>
-            </div>
+            {setupMode === 'create' ? (
+              <form onSubmit={handleSetup} className="space-y-5 animate-in fade-in">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Shop/Business Name *</label>
+                  <div className="relative">
+                    <Building2 size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      required
+                      value={businessName}
+                      onChange={(e) => setBusinessName(e.target.value)}
+                      className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                      placeholder="e.g. My Supermarket"
+                    />
+                  </div>
+                </div>
 
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Your Name (Owner) *</label>
-              <input
-                type="text"
-                required
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="Manager/Owner Name"
-              />
-            </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Town/City *</label>
+                    <input
+                      type="text"
+                      required
+                      value={businessDistrict}
+                      onChange={(e) => setBusinessDistrict(e.target.value)}
+                      className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                      placeholder="e.g. Kampala"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Specific Area</label>
+                    <input
+                      type="text"
+                      value={businessLocation}
+                      onChange={(e) => setBusinessLocation(e.target.value)}
+                      className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                      placeholder="e.g. Kyanja"
+                    />
+                  </div>
+                </div>
 
-            <div className="grid grid-cols-2 gap-4">
-               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Set 4-Digit PIN *</label>
-                <div className="relative">
-                  <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Your Name (Owner) *</label>
                   <input
-                    type="password"
+                    type="text"
                     required
-                    maxLength={4}
-                    pattern="\d{4}"
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                    className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none tracking-widest font-mono text-center"
-                    placeholder="••••"
+                    value={ownerName}
+                    onChange={(e) => setOwnerName(e.target.value)}
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="Manager/Owner Name"
                   />
                 </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Confirm PIN *</label>
-                <input
-                  type="password"
-                  required
-                  maxLength={4}
-                  pattern="\d{4}"
-                  value={confirmPin}
-                  onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none tracking-widest font-mono text-center"
-                  placeholder="••••"
-                />
-              </div>
-            </div>
 
-            <button
-              type="submit"
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-4 rounded-xl transition-colors mt-6"
-            >
-              Finish Setup & Launch
-            </button>
-          </form>
+                <div className="grid grid-cols-2 gap-4">
+                   <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Set 4-Digit PIN *</label>
+                    <div className="relative">
+                      <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="password"
+                        required
+                        maxLength={4}
+                        pattern="\d{4}"
+                        value={pin}
+                        onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+                        className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none tracking-widest font-mono text-center"
+                        placeholder="••••"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Confirm PIN *</label>
+                    <input
+                      type="password"
+                      required
+                      maxLength={4}
+                      pattern="\d{4}"
+                      value={confirmPin}
+                      onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
+                      className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none tracking-widest font-mono text-center"
+                      placeholder="••••"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-4 rounded-xl transition-colors mt-6 flex justify-center items-center"
+                >
+                  Finish Setup & Launch <ArrowRight size={18} className="ml-2" />
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleJoinBusiness} className="space-y-6 animate-in fade-in">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Business ID</label>
+                  <p className="text-xs text-gray-500 mb-3">Copy your Business ID from the Settings page on your main phone and paste it here.</p>
+                  <div className="relative">
+                    <Store size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      required
+                      value={joinBusinessId}
+                      onChange={(e) => {
+                        setJoinBusinessId(e.target.value);
+                        setJoinError('');
+                      }}
+                      className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none font-mono tracking-widest text-sm"
+                      placeholder="Enter Business ID"
+                    />
+                  </div>
+                  {joinError && (
+                    <p className="text-red-500 text-sm mt-2 flex items-center">
+                      <AlertCircle size={14} className="mr-1" /> {joinError}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isJoining || !joinBusinessId.trim()}
+                  className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:hover:bg-blue-600 text-white font-medium py-4 rounded-xl transition-colors flex items-center justify-center mt-6"
+                >
+                  {isJoining ? 'Finding & Syncing...' : 'Sync Device'} 
+                  {!isJoining && <ArrowRight size={18} className="ml-2" />}
+                </button>
+              </form>
+            )}
+          </div>
         )}
         <Footer />
       </div>

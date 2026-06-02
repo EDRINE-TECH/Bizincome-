@@ -12,7 +12,7 @@ export function UserManagement() {
   const [role, setRole] = useState<'employee' | 'owner'>('employee');
   const [showPin, setShowPin] = useState(false);
 
-  const teamMembers = users.filter(u => currentBusiness && u.businessIds.includes(currentBusiness.id));
+  const teamMembers = users.filter(u => currentBusiness && (u.businessIds || []).includes(currentBusiness.id));
 
   const handleSaveUser = () => {
     if (!name.trim() || pin.length !== 4 || !currentBusiness) {
@@ -193,11 +193,7 @@ export function UserManagement() {
           ))}
         </div>
         
-        <div className="mt-12 text-center pb-8 opacity-50">
-          <p className="text-xs font-bold tracking-[0.2em] text-gray-400 uppercase">Bizincome v1.0</p>
-          <p className="text-[10px] font-bold tracking-widest text-gray-400 mt-2">@ AKAMPULIRA EDRINE EDDYMAN</p>
-        </div>
-
+        <div className="py-2"></div>
       </div>
     </div>
   );

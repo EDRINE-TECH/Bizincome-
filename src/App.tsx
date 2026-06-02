@@ -23,7 +23,7 @@ import { AddExpense } from './screens/AddExpense';
 import { AddPurchase } from './screens/AddPurchase';
 import { AddOtherIncome } from './screens/AddOtherIncome';
 import { Attendance } from './screens/Attendance';
-import { AuditLogs } from './screens/AuditLogs';
+import { Discrepancies } from './screens/Discrepancies';
 import { BusinessManagement } from './screens/BusinessManagement';
 import { DiscountManagement } from './screens/DiscountManagement';
 import { Reminders } from './screens/Reminders';
@@ -38,12 +38,16 @@ import { ActivationScreen } from './screens/ActivationScreen';
 import { Layout } from './components/Layout';
 import { useAutoBackup } from './hooks/useAutoBackup';
 import { useRecurringExpenses } from './hooks/useRecurringExpenses';
+import { useAutoLogout } from './hooks/useAutoLogout';
+import { useRealtimeSync } from './hooks/useRealtimeSync';
 
 function AppContent() {
   const { currentUser, currentBusiness, businesses, users, setupInitialData, setCurrentBusiness, login, settings } = useAppStore();
 
   useAutoBackup();
   useRecurringExpenses();
+  useAutoLogout();
+  useRealtimeSync();
 
   useEffect(() => {
     let id = localStorage.getItem('deviceId');
@@ -58,12 +62,13 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (businesses.length === 0) {
-      setupInitialData('Admin', '1234', 'My Store', 'Location', 'District', 0);
-    } else if (!currentBusiness && businesses.length > 0) {
+    if (!currentBusiness && businesses.length > 0) {
       setCurrentBusiness(businesses[0].id);
+    } else if (currentUser && businesses.length === 0) {
+      // Recovery for users stuck in Loading state due to wiped business data
+      useAppStore.getState().logout();
     }
-  }, [businesses.length, currentBusiness, currentUser, users, setupInitialData, setCurrentBusiness, login]);
+  }, [businesses.length, currentBusiness, setCurrentBusiness, currentUser]);
 
   const location = useLocation();
   const isFullPage = ['/admin', '/login'].includes(location.pathname);
@@ -75,10 +80,6 @@ function AppContent() {
         <Route path="*" element={<Dashboard />} />
       </Routes>
     );
-  }
-
-  if (businesses.length === 0) {
-    return <SetupScreen />;
   }
 
   if (!currentUser) {
@@ -118,7 +119,7 @@ function AppContent() {
         <Route path="/setup" element={<SetupScreen />} />
         <Route path="/select-business" element={<SelectBusinessScreen />} />
         <Route path="/attendance" element={<Attendance />} />
-        <Route path="/audit-logs" element={<AuditLogs />} />
+        <Route path="/discrepancies" element={<Discrepancies />} />
         <Route path="/business" element={<BusinessManagement />} />
         <Route path="/discounts" element={<DiscountManagement />} />
         <Route path="/reminders" element={<Reminders />} />

@@ -157,8 +157,8 @@ export function AddExpense() {
                 <span className="text-gray-500 font-medium">UGX</span>
               </div>
               <input
-                type="text"
-                inputMode="decimal"
+                type="tel"
+                inputMode="numeric"
                 id="expenses"
                 required
                 value={expenses}
@@ -174,25 +174,12 @@ export function AddExpense() {
             <input
               type="text"
               id="category"
-              list="categories-list"
               required
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              placeholder="e.g., Rent, Supplies (Type or select)"
+              placeholder="e.g., Rent, Supplies"
               className="w-full px-4 py-3.5 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
             />
-            <datalist id="categories-list">
-              <option value="Rent" />
-              <option value="Supplies" />
-              <option value="Utilities" />
-              <option value="Salary" />
-              <option value="Marketing" />
-              <option value="Owner Drawing" />
-              <option value="Other" />
-              {Array.from(new Set(activeTransactions.map(t => t.category).filter(Boolean))).map(cat => (
-                <option key={cat} value={cat} />
-              ))}
-            </datalist>
           </div>
 
           <div className="space-y-1.5">

@@ -1,0 +1,426 @@
+import { supabase, isSupabaseConfigured } from './supabase';
+
+const TABLE_MAPPINGS: Record<string, { table: string; columns: string[] }> = {
+  users: {
+    table: 'users',
+    columns: ['id', 'name', 'role', 'pin', 'business_ids'],
+  },
+  businesses: {
+    table: 'businesses',
+    columns: ['id', 'name', 'owner_id', 'location', 'district', 'starting_capital', 'logo', 'metadata'],
+  },
+  products: {
+    table: 'products',
+    columns: ['id', 'business_id', 'name', 'category', 'quantity', 'buying_price', 'selling_price', 'min_stock', 'is_archived', 'metadata'],
+  },
+  transactions: {
+    table: 'transactions', // overridden dynamically
+    columns: ['id', 'business_id', 'user_id', 'type', 'sales', 'expenses', 'profit', 'payment_type', 'date', 'note', 'metadata'],
+  },
+  debts: {
+    table: 'debts',
+    columns: ['id', 'business_id', 'customer_name', 'amount', 'status', 'date', 'due_date', 'metadata'],
+  },
+  suppliers: {
+    table: 'suppliers',
+    columns: ['id', 'business_id', 'name', 'company_name', 'phone', 'email', 'address', 'is_active', 'metadata'],
+  },
+  customers: {
+    table: 'customers',
+    columns: ['id', 'business_id', 'name', 'phone', 'email', 'created_at', 'metadata'],
+  },
+  attendances: {
+    table: 'attendances',
+    columns: ['id', 'user_id', 'business_id', 'login_time', 'logout_time', 'status', 'total_sales', 'metadata'],
+  },
+  discrepancies: {
+    table: 'discrepancies',
+    columns: ['id', 'business_id', 'user_id', 'user_name', 'action', 'expected_amount', 'typed_amount', 'difference', 'reason', 'timestamp']
+  },
+  reminders: {
+    table: 'reminders',
+    columns: ['id', 'business_id', 'title', 'description', 'time', 'frequency', 'is_active', 'metadata'],
+  },
+  targets: {
+    table: 'targets',
+    columns: ['id', 'business_id', 'category', 'period', 'target_amount', 'metadata'],
+  },
+  discounts: {
+    table: 'discounts',
+    columns: ['id', 'business_id', 'name', 'type', 'value', 'is_active', 'metadata'],
+  },
+};
+
+// Helper keys to map CamelCase to SnakeCase
+const KEY_MAP: Record<string, string> = {
+  ownerId: 'owner_id',
+  startingCapital: 'starting_capital',
+  businessId: 'business_id',
+  buyingPrice: 'buying_price',
+  sellingPrice: 'selling_price',
+  minStock: 'min_stock',
+  isArchived: 'is_archived',
+  userId: 'user_id',
+  paymentType: 'payment_type',
+  customerName: 'customer_name',
+  dueDate: 'due_date',
+  companyName: 'company_name',
+  isActive: 'is_active',
+  createdAt: 'created_at',
+  loginTime: 'login_time',
+  logoutTime: 'logout_time',
+  totalSales: 'total_sales',
+  actionType: 'action_type',
+  entityId: 'entity_id',
+  targetAmount: 'target_amount',
+  businessIds: 'business_ids',
+  userName: 'user_name',
+  expectedAmount: 'expected_amount',
+  typedAmount: 'typed_amount'
+};
+
+const REVERSE_KEY_MAP = Object.entries(KEY_MAP).reduce((acc, [camel, snake]) => {
+  acc[snake] = camel;
+  return acc;
+}, {} as Record<string, string>);
+
+// Utility to convert client records to Supabase records
+function toDbRecord(storeKey: string, record: any): any {
+  const mapping = TABLE_MAPPINGS[storeKey];
+  if (!mapping) return record;
+
+  const dbRec: Record<string, any> = {};
+  const metadata: Record<string, any> = {};
+
+  Object.entries(record).forEach(([key, val]) => {
+    const dbKey = KEY_MAP[key] || key;
+    if (mapping.columns.includes(dbKey)) {
+      dbRec[dbKey] = val;
+    } else {
+      metadata[key] = val;
+    }
+  });
+
+  if (mapping.columns.includes('metadata')) {
+    dbRec.metadata = metadata;
+  }
+
+  // Fallback map customer name for debts
+  if (storeKey === 'debts' && !dbRec.customer_name && record.name) {
+    dbRec.customer_name = record.name;
+  }
+
+  return dbRec;
+}
+
+// Utility to convert Supabase records back to store format
+function fromDbRecord(storeKey: string, dbRecord: any): any {
+  const mapping = TABLE_MAPPINGS[storeKey];
+  if (!mapping) return dbRecord;
+
+  const record: Record<string, any> = {};
+
+  // Extract from main columns
+  Object.entries(dbRecord).forEach(([dbKey, val]) => {
+    if (dbKey === 'metadata' && val && typeof val === 'object') {
+      Object.entries(val).forEach(([metaKey, metaVal]) => {
+        record[metaKey] = metaVal;
+      });
+    } else {
+      const camelKey = REVERSE_KEY_MAP[dbKey] || dbKey;
+      record[camelKey] = val;
+    }
+  });
+
+  // Keep business_ids field as json-parsed
+  if (dbRecord.business_ids) {
+    record.businessIds = Array.isArray(dbRecord.business_ids) 
+      ? dbRecord.business_ids 
+      : JSON.parse(dbRecord.business_ids || '[]');
+  }
+
+  // Ensure debts receive standard 'name' or 'customerName' mapping
+  if (storeKey === 'debts') {
+    record.customerName = dbRecord.customer_name;
+    record.name = dbRecord.customer_name;
+  }
+
+  return record;
+}
+
+const targetTable = (type?: string) => {
+  if (type === 'sale') return 'sales';
+  if (type === 'expense') return 'expenses';
+  if (type === 'return_inwards') return 'returns_inwards';
+  if (type === 'return_outwards') return 'returns_outwards';
+  return 'transactions';
+};
+
+/**
+ * liveSyncUpsert
+ * Performs background upsert to Supabase
+ */
+export async function liveSyncUpsert(storeKey: string, record: any): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+
+  const mapping = TABLE_MAPPINGS[storeKey];
+  if (!mapping) return;
+
+  let table = mapping.table;
+  if (storeKey === 'transactions') {
+    table = targetTable(record.type);
+  }
+
+  try {
+    const dbRec = toDbRecord(storeKey, record);
+    const { error } = await supabase.from(table).upsert(dbRec);
+    if (error) {
+      console.error(`Supabase Sync Error [upsert ${table}]:`, error);
+    }
+  } catch (err) {
+    console.error(`Unexpected Supabase Sync Error [upsert ${table}]:`, err);
+  }
+}
+
+/**
+ * liveSyncDelete
+ * Performs background deletion from Supabase
+ */
+export async function liveSyncDelete(storeKey: string, id: string): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+
+  const mapping = TABLE_MAPPINGS[storeKey];
+  if (!mapping) return;
+
+  if (storeKey === 'transactions') {
+    const txTables = ['sales', 'expenses', 'returns_inwards', 'returns_outwards'];
+    for (const tbl of txTables) {
+      supabase.from(tbl).delete().eq('id', id).then(() => {}); // silent fallback
+    }
+    return;
+  }
+
+  try {
+    const { error } = await supabase.from(mapping.table).delete().eq('id', id);
+    if (error) {
+      console.error(`Supabase Sync Error [delete ${mapping.table}]:`, error);
+    }
+  } catch (err) {
+    console.error(`Unexpected Supabase Sync Error [delete ${mapping.table}]:`, err);
+  }
+}
+
+/**
+ * liveSyncBulkUpsert
+ * Performs a bulk upsert of records
+ */
+export async function liveSyncBulkUpsert(storeKey: string, records: any[]): Promise<void> {
+  if (!isSupabaseConfigured() || !records || !records.length) return;
+
+  const mapping = TABLE_MAPPINGS[storeKey];
+  if (!mapping) return;
+
+  if (storeKey === 'transactions') {
+    const grouped: Record<string, any[]> = {
+      sales: [],
+      expenses: [],
+      returns_inwards: [],
+      returns_outwards: [],
+      transactions: []
+    };
+    for (const r of records) {
+      grouped[targetTable(r.type)].push(r);
+    }
+    for (const [tbl, recs] of Object.entries(grouped)) {
+      if (!recs.length) continue;
+      const dbRecs = recs.map(r => toDbRecord(storeKey, r));
+      supabase.from(tbl).upsert(dbRecs).then(({ error }) => {
+        if (error) console.error(`Bulk upsert error [${tbl}]:`, error);
+      });
+    }
+    return;
+  }
+
+  try {
+    const dbRecs = records.map(r => toDbRecord(storeKey, r));
+    const { error } = await supabase.from(mapping.table).upsert(dbRecs);
+    if (error) {
+      console.error(`Supabase Sync Error [bulk upsert ${mapping.table}]:`, error);
+    }
+  } catch (err) {
+    console.error(`Unexpected Supabase Sync Error [bulk upsert ${mapping.table}]:`, err);
+  }
+}
+
+/**
+ * liveSyncSettingsUpsert
+ * Saves app settings specifically
+ */
+export async function liveSyncSettingsUpsert(businessId: string, settings: any): Promise<void> {
+  if (!isSupabaseConfigured() || !businessId) return;
+
+  try {
+    const { error } = await supabase.from('app_settings').upsert({
+      business_id: businessId,
+      settings_data: settings
+    });
+    if (error) {
+      console.error(`Supabase Settings Sync Error:`, error);
+    }
+  } catch (err) {
+    console.error(`Unexpected Supabase Settings Sync Error:`, err);
+  }
+}
+
+/**
+ * uploadBusinessLogo
+ * Uploads a business logo to the public Supabase bucket "logos"
+ */
+export async function uploadBusinessLogo(businessId: string, file: File): Promise<string | null> {
+  if (!isSupabaseConfigured()) return null;
+
+  try {
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${businessId}_logo_${Date.now()}.${fileExt}`;
+    const filePath = `logos/${fileName}`;
+
+    // Upload core image file to storage
+    const { error: uploadError } = await supabase.storage
+      .from('logos')
+      .upload(filePath, file, { upsert: true });
+
+    if (uploadError) {
+      console.error('Supabase Logo Upload Error:', uploadError);
+      return null;
+    }
+
+    // Get public URL
+    const { data } = supabase.storage.from('logos').getPublicUrl(filePath);
+    return data?.publicUrl || null;
+  } catch (err) {
+    console.error('Unexpected Supabase Logo Upload Error:', err);
+    return null;
+  }
+}
+
+/**
+ * pullAllFromSupabase
+ * Downloads and matches all records for specified business IDs and user ID
+ */
+export async function pullAllFromSupabase(businessIds: string[] = [], userId: string): Promise<any> {
+  if (!isSupabaseConfigured()) return null;
+
+  const validBusinessIds = businessIds || [];
+
+  const result: Record<string, any> = {};
+
+  try {
+    // 1. Fetch businesses matching our IDs
+    const { data: bData, error: bErr } = await supabase
+      .from('businesses')
+      .select('*')
+      .in('id', validBusinessIds);
+
+    if (!bErr && bData) {
+      result.businesses = bData.map(r => fromDbRecord('businesses', r));
+    }
+
+    // 2. Fetch all users associated with these businesses
+    const { data: uData, error: uErr } = await supabase
+      .from('users')
+      .select('*');
+
+    if (!uErr && uData) {
+      result.users = uData.map(r => fromDbRecord('users', r));
+    }
+
+    // 3. Keep business-specific relational data
+    for (const [storeKey, mapping] of Object.entries(TABLE_MAPPINGS)) {
+      if (storeKey === 'users' || storeKey === 'businesses' || storeKey === 'transactions') continue;
+
+      const { data, error } = await supabase
+        .from(mapping.table)
+        .select('*')
+        .in('business_id', validBusinessIds);
+
+      if (!error && data) {
+         result[storeKey] = data.map(r => fromDbRecord(storeKey, r));
+      }
+    }
+
+    // 3.5 Pull transactions from the 4 distinct tables
+    const txTables = [
+      { type: 'sale', table: 'sales' },
+      { type: 'expense', table: 'expenses' },
+      { type: 'return_inwards', table: 'returns_inwards' },
+      { type: 'return_outwards', table: 'returns_outwards' }
+    ];
+    let allTxs: any[] = [];
+    for (const tx of txTables) {
+      const { data, error } = await supabase.from(tx.table).select('*').in('business_id', validBusinessIds);
+      if (!error && data) {
+         const mapped = data.map(r => {
+             const m = fromDbRecord('transactions', r);
+             m.type = tx.type;
+             return m;
+         });
+         allTxs = allTxs.concat(mapped);
+      }
+    }
+    if (allTxs.length > 0) {
+      result.transactions = allTxs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    }
+
+    // 4. Load app settings for the primary business
+    if (validBusinessIds.length > 0) {
+      const { data: sData, error: sErr } = await supabase
+        .from('app_settings')
+        .select('*')
+        .eq('business_id', validBusinessIds[0])
+        .single();
+
+      if (!sErr && sData) {
+        result.settings = sData.settings_data;
+      }
+    }
+
+    return result;
+  } catch (err) {
+    console.error("Failed to complete Supabase data pull:", err);
+    return null;
+  }
+}
+
+/**
+ * syncFullStateToSupabase
+ * Backup all local state entities to Cloud Supabase
+ */
+export async function syncFullStateToSupabase(state: any): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+
+  try {
+    // Sync core users and businesses
+    if (state.users?.length) {
+      await liveSyncBulkUpsert('users', state.users);
+    }
+    if (state.businesses?.length) {
+      await liveSyncBulkUpsert('businesses', state.businesses);
+    }
+
+    // Sync all relational lists
+    for (const [storeKey] of Object.entries(TABLE_MAPPINGS)) {
+      if (storeKey === 'users' || storeKey === 'businesses') continue;
+      const records = state[storeKey];
+      if (records && records.length) {
+        await liveSyncBulkUpsert(storeKey, records);
+      }
+    }
+
+    // Settings
+    if (state.currentBusiness?.id && state.settings) {
+      await liveSyncSettingsUpsert(state.currentBusiness.id, state.settings);
+    }
+  } catch (err) {
+    console.error('Failed to dump full state to Cloud:', err);
+  }
+}

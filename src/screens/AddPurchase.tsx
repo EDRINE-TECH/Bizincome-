@@ -202,6 +202,7 @@ export function AddPurchase() {
                <input
                  type="date"
                  required
+                 min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]}
                  value={dueDate}
                  onChange={(e) => setDueDate(e.target.value)}
                  className="w-full px-4 py-3.5 bg-orange-50 border border-orange-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 transition-colors text-orange-900 font-medium"

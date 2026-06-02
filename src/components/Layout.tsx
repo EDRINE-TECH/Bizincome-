@@ -5,6 +5,7 @@ import { cn } from '../lib/utils';
 import { useAppStore } from '../store/useStore';
 import { EmployeeLogoutModal } from './EmployeeLogoutModal';
 import { Footer } from './Footer';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 export function Layout() {
   const location = useLocation();
@@ -41,8 +42,14 @@ export function Layout() {
     <div className="flex flex-col min-h-[100dvh] bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 font-sans transition-colors">
       {/* Header */}
       <header className="bg-white dark:bg-gray-900 px-6 py-4 shadow-sm z-10 flex items-center justify-between sticky top-0 transition-colors">
-        <div>
+        <div className="flex flex-col">
           <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{getTitle()}</h1>
+          {isSupabaseConfigured() && (
+            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center mt-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 animate-pulse" />
+              Cloud Sync Active
+            </span>
+          )}
         </div>
         
         <div className="flex items-center space-x-1">

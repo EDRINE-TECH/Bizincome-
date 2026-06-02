@@ -12,7 +12,7 @@ interface ShiftLoginModalProps {
 }
 
 export function ShiftLoginModal({ user, business, onCancel, onConfirm }: ShiftLoginModalProps) {
-  const { logAction } = useAppStore();
+  const { logDiscrepancy } = useAppStore();
   
   const expectedAmount = business.lastDrawerAmount || 0;
   const [declaredAmount, setDeclaredAmount] = useState<string>('');
@@ -40,15 +40,18 @@ export function ShiftLoginModal({ user, business, onCancel, onConfirm }: ShiftLo
   const handleConfirm = () => {
     if (!canSubmit) return;
     
-    const logs = [];
-    logs.push(`Shift Start for ${user.name}.`);
-    logs.push(`Expected Drawer: UGX ${expectedAmount.toLocaleString()}, Declared: UGX ${declaredNum.toLocaleString()}.`);
-    
     if (isNoteRequired) {
-      logs.push(`Discrepancy Note: "${note}"`);
+      logDiscrepancy(
+        user.id,
+        user.name,
+        'Login',
+        expectedAmount,
+        declaredNum,
+        Math.abs(diff),
+        note
+      );
     }
 
-    logAction('SHIFT_START', 'shift', user.id, logs.join(' '));
     onConfirm();
   };
 

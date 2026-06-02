@@ -1,15 +1,76 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '../store/useStore';
 import { Product, ProductVariant } from '../types';
-import { ShoppingCart, Search, Plus, Minus, Trash2, CheckCircle, Settings, LogOut, ArrowLeft, Tag, FileText, X, MessageCircle, Mail, User } from 'lucide-react';
+import { ShoppingCart, Search, Plus, Minus, Trash2, CheckCircle, Settings, LogOut, ArrowLeft, Tag, FileText, X, MessageCircle, Mail, User, ScanBarcode } from 'lucide-react';
 import { cn, formatUgandanPhone } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
+import { BarcodeScanner } from '../components/BarcodeScanner';
 
 export function SaleScreen() {
   const { products, addTransaction, updateProduct, currentBusiness, addDebt, discounts } = useAppStore();
   const [cart, setCart] = useState<{ id: string; product: Product; quantity: number; variant?: ProductVariant }[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const barcodeBuffer = useRef('');
+
+  // Global barcode scanner listener
+  useEffect(() => {
+    let timeout: ReturnType<typeof setTimeout>;
+    
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if typing in an input field (unless they press Enter, we might want to still capture it)
+      const target = e.target as HTMLElement;
+      const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+
+      if (e.key === 'Enter') {
+        if (barcodeBuffer.current.trim()) {
+          const sku = barcodeBuffer.current.trim();
+          handleScannedBarcode(sku);
+          barcodeBuffer.current = '';
+        }
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (!isInput) {
+          barcodeBuffer.current = barcodeBuffer.current + e.key;
+          clearTimeout(timeout);
+          timeout = setTimeout(() => {
+            barcodeBuffer.current = ''; // clear if typing is too slow to be a scanner
+          }, 100);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      clearTimeout(timeout);
+    };
+  }, [products]);
+
+  const handleScannedBarcode = (sku: string) => {
+    // Find product with this barcode
+    const product = products.find(p => p.barcode === sku && !p.isArchived && p.businessId === currentBusiness?.id);
+    if (product) {
+      if (product.variants && product.variants.length > 0) {
+        // Find base variant or prompt to select variant
+        // Since we didn't add barcode to variants, we can just add the first one with stock or select product
+        setSelectedProduct(product);
+        setShowAddProducts(true);
+      } else {
+        addToCart(product);
+      }
+    } else {
+      console.warn('Barcode not found:', sku);
+    }
+  };
+
+  const handleSearchKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      const sku = searchTerm.trim();
+      handleScannedBarcode(sku);
+      setSearchTerm('');
+    }
+  };
   const [showAddProducts, setShowAddProducts] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [paymentType, setPaymentType] = useState<'cash' | 'credit'>('cash');
   const [couponCode, setCouponCode] = useState('');
@@ -40,7 +101,8 @@ export function SaleScreen() {
   const activeDiscounts = discounts.filter(d => d.businessId === currentBusiness?.id && d.isActive);
 
   const filteredProducts = activeProducts.filter(p => 
-    p.name.toLowerCase().includes(searchTerm.toLowerCase())
+    p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    (p.barcode && p.barcode.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const addToCart = (product: Product, variant?: ProductVariant) => {
@@ -401,9 +463,14 @@ export function SaleScreen() {
                 <p className="text-xs font-bold text-gray-400 tracking-wider uppercase mt-1">{cart.length} ADDED</p>
               </div>
             </div>
-            <button onClick={() => setShowAddProducts(true)} className="bg-[#111827] hover:bg-gray-800 transition-colors text-white px-5 py-3 rounded-2xl font-bold flex items-center gap-2 text-sm shadow-xl shadow-gray-900/20">
-              <Plus size={18} /> ADD
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setShowScanner(true)} className="bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 transition-colors px-4 sm:px-5 py-3 rounded-2xl font-bold flex items-center gap-2 text-sm shadow-sm">
+                <ScanBarcode size={18} /> <span className="hidden sm:inline">SCAN</span>
+              </button>
+              <button onClick={() => setShowAddProducts(true)} className="bg-[#111827] hover:bg-gray-800 transition-colors text-white px-4 sm:px-5 py-3 rounded-2xl font-bold flex items-center gap-2 text-sm shadow-xl shadow-gray-900/20">
+                <Plus size={18} /> ADD
+              </button>
+            </div>
           </div>
           
           {cart.length === 0 ? (
@@ -628,10 +695,11 @@ export function SaleScreen() {
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
                 <input 
                   type="text"
-                  placeholder="Search products..."
+                  placeholder="Search products or scan barcode..."
                   className="w-full bg-white border-2 border-blue-500 font-bold text-gray-800 rounded-2xl py-3.5 pl-12 pr-4 outline-none focus:ring-4 focus:ring-blue-500/10 placeholder:font-normal"
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
+                  onKeyDown={handleSearchKeyPress}
                 />
               </div>
             </div>
@@ -984,6 +1052,21 @@ export function SaleScreen() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* SCANNER MODAL */}
+      {showScanner && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
+          <div className="w-full max-w-md h-[400px]">
+            <BarcodeScanner 
+              onScan={(decodedText) => {
+                handleScannedBarcode(decodedText);
+                setShowScanner(false);
+              }} 
+              onClose={() => setShowScanner(false)} 
+            />
           </div>
         </div>
       )}

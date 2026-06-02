@@ -14,7 +14,7 @@ export function Attendance() {
   const [showConfig, setShowConfig] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const activeAttendances = attendances.filter(a => a.businessId === currentBusiness?.id);
+  const activeAttendances = (attendances || []).filter(a => a.businessId === currentBusiness?.id);
 
   // Expected hours
   const EXPECTED_START = settings.expectedStartTime || '08:00';

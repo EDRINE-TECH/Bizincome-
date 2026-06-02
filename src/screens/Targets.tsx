@@ -11,7 +11,7 @@ export function Targets() {
   const [showAdd, setShowAdd] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const activeTargets = targets.filter(t => t.businessId === currentBusiness?.id);
+  const activeTargets = (targets || []).filter(t => t.businessId === currentBusiness?.id);
   const activeTransactions = transactions.filter(t => t.businessId === currentBusiness?.id);
 
   const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>('monthly');

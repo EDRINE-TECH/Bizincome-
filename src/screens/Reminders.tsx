@@ -56,7 +56,7 @@ export function Reminders() {
     setShowAdd(true);
   };
 
-  const sortedReminders = [...reminders].sort((a: any, b: any) => {
+  const sortedReminders = [...(reminders || [])].sort((a: any, b: any) => {
     if (a.status !== b.status) return a.status === 'pending' ? -1 : 1;
     return new Date(`${a.dueDate} ${a.dueTime}`).getTime() - new Date(`${b.dueDate} ${b.dueTime}`).getTime();
   });
@@ -143,7 +143,7 @@ export function Reminders() {
             </div>
           );
         })}
-        {reminders.length === 0 && (
+        {(!reminders || reminders.length === 0) && (
           <div className="col-span-full py-16 text-center text-gray-500 dark:text-gray-400">
             <Bell size={48} className="mx-auto mb-4 opacity-20" />
             <p className="text-lg font-medium">No reminders yet</p>

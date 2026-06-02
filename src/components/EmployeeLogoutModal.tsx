@@ -10,7 +10,7 @@ interface EmployeeLogoutModalProps {
 }
 
 export function EmployeeLogoutModal({ onCancel, onConfirm }: EmployeeLogoutModalProps) {
-  const { transactions, currentUser, logAction, currentBusiness, updateBusiness } = useAppStore();
+  const { transactions, currentUser, logDiscrepancy, currentBusiness, updateBusiness } = useAppStore();
   
   const activeTransactions = transactions.filter(t => t.businessId === currentBusiness?.id);
   
@@ -80,16 +80,30 @@ export function EmployeeLogoutModal({ onCancel, onConfirm }: EmployeeLogoutModal
   const handleConfirm = () => {
     if (!canSubmit) return;
     
-    const logs = [];
-    logs.push(`Shift End for ${currentUser?.name}.`);
-    logs.push(`System Sales: UGX ${totalSales.toLocaleString()}, Declared (Amount in drawer): UGX ${declaredSalesNum.toLocaleString()}.`);
-    if (isSalesNoteRequired) logs.push(`Drawer Discrepancy Note: "${salesNote}"`);
+    if (isSalesNoteRequired && currentUser) {
+      logDiscrepancy(
+        currentUser.id,
+        currentUser.name,
+        'Logout - Sales',
+        totalSales,
+        declaredSalesNum,
+        Math.abs(salesDiff),
+        salesNote
+      );
+    }
     
-    logs.push(`System Purchases: UGX ${totalPurchases.toLocaleString()}, Declared: UGX ${declaredPurchasesNum.toLocaleString()}.`);
-    if (isPurchasesNoteRequired) logs.push(`Purchases Discrepancy Note: "${purchasesNote}"`);
+    if (isPurchasesNoteRequired && currentUser) {
+      logDiscrepancy(
+        currentUser.id,
+        currentUser.name,
+        'Logout - Expenses',
+        totalPurchases,
+        declaredPurchasesNum,
+        Math.abs(purchasesDiff),
+        purchasesNote
+      );
+    }
 
-    logAction('SHIFT_END', 'shift', currentUser?.id || 'unknown', logs.join(' '));
-    
     if (currentBusiness) {
       updateBusiness(currentBusiness.id, { ...currentBusiness, lastDrawerAmount: declaredSalesNum });
     }

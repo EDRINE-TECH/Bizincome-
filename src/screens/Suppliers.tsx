@@ -322,6 +322,7 @@ export function Suppliers() {
                 <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">PHONE NUMBER (WHATSAPP)</label>
                 <input 
                   type="tel" 
+                  inputMode="numeric"
                   placeholder="e.g. 078XXXXXXX"
                   className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-950 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 dark:text-white"
                   value={newSupplier.phone || ''}

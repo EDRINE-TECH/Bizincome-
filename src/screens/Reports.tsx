@@ -91,6 +91,20 @@ export function Reports() {
     }
   }, 0);
 
+  const goodsAvailableForSale = activeProducts.reduce((sum, p) => {
+    if ((p as any).variants && (p as any).variants.length > 0) {
+      return sum + (p as any).variants.reduce((vSum: number, v: any) => {
+        const qty = v.quantity || 0;
+        const sp = v.sellingPrice || p.price || 0;
+        return vSum + (qty * sp);
+      }, 0);
+    } else {
+      const qty = p.stock || p.quantity || 0;
+      const sp = p.price || p.sellingPrice || 0;
+      return sum + (qty * sp);
+    }
+  }, 0);
+
   const purchaseCosts = totalCostOfGoods;
     
   const generalExpenses = filteredTransactions
@@ -105,8 +119,6 @@ export function Reports() {
   const totalSalesAllTime = activeTransactions
     .filter(t => t.type === 'sale')
     .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
-
-  const goodsAvailableForSale = totalCostOfGoods - totalSalesAllTime;
   
   const totalPurchaseCostsOverLife = totalCostOfGoods;
 

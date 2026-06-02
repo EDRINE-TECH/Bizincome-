@@ -10,16 +10,23 @@ import {
   Clock, 
   Trash2,
   ChevronRight,
-  ArrowLeft
+  ArrowLeft,
+  Cloud,
+  RefreshCw
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { format } from 'date-fns';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { cn } from '../lib/utils';
 
 export function DataManagement() {
   const navigate = useNavigate();
-  const { currentBusiness, transactions, products, resetData, logout, settings, updateSettings, importData, logAction, addTransactions, addProducts } = useAppStore();
+  const { currentBusiness, transactions, products, resetData, logout, settings, updateSettings, importData, logAction, addTransactions, addProducts, syncToCloud, pullFromCloud } = useAppStore();
   
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [isSyncingToCloud, setIsSyncingToCloud] = useState(false);
+  const [isPullingFromCloud, setIsPullingFromCloud] = useState(false);
+  const [cloudMessage, setCloudMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const restoreFileRef = useRef<HTMLInputElement>(null);
   const importFileRef = useRef<HTMLInputElement>(null);
@@ -280,6 +287,65 @@ export function DataManagement() {
       )}
 
       <div className="bg-white dark:bg-gray-900 rounded-[1.25rem] shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] border border-gray-100 dark:border-gray-800 overflow-hidden mb-6">
+        
+        {/* Supabase Cloud Sync Section */}
+        {isSupabaseConfigured() && (
+          <div className="p-5 border-b border-gray-100 dark:border-gray-800 bg-blue-50/10 dark:bg-blue-900/5 animate-in fade-in duration-300">
+            <div className="flex items-center gap-4 mb-4">
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+                <Cloud size={24} strokeWidth={2} />
+              </div>
+              <div className="flex-1">
+                <div className="font-bold text-gray-900 dark:text-white text-[16px] flex items-center gap-2">
+                  Cloud sync
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-400">
+                    Connected
+                  </span>
+                </div>
+                <div className="text-[13px] text-gray-500 mt-0.5">
+                  Keep your live sales, expenses, and products backed up in real time.
+                </div>
+              </div>
+            </div>
+
+            {cloudMessage && (
+              <div className={cn(
+                "p-3 rounded-xl mb-4 text-xs font-semibold text-center border animate-in fade-in zoom-in-95",
+                cloudMessage.type === 'success' 
+                  ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30"
+                  : "bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 border-red-100 dark:border-red-900/30"
+              )}>
+                {cloudMessage.text}
+              </div>
+            )}
+
+            <div>
+              <button 
+                onClick={async () => {
+                  setIsSyncingToCloud(true);
+                  setCloudMessage(null);
+                  try {
+                    const success = await syncToCloud();
+                    if (success) {
+                      setCloudMessage({ type: 'success', text: 'Local data uploaded to cloud successfully!' });
+                    } else {
+                      setCloudMessage({ type: 'error', text: 'Upload failed. Please check dev console logs.' });
+                    }
+                  } catch (e: any) {
+                    setCloudMessage({ type: 'error', text: e.message || 'Error occurred during sync.' });
+                  } finally {
+                    setIsSyncingToCloud(false);
+                  }
+                }}
+                disabled={isSyncingToCloud || isPullingFromCloud}
+                className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw size={16} className={cn(isSyncingToCloud && "animate-spin")} />
+                {isSyncingToCloud ? 'Uploading...' : 'Upload to Cloud'}
+              </button>
+            </div>
+          </div>
+        )}
         
         {/* Export to Excel */}
         <div onClick={handleExportExcel} className="p-5 flex items-center justify-between border-b border-gray-100 dark:border-gray-800 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">

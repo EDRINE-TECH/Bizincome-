@@ -6,13 +6,12 @@ import { PinRecovery } from './PinRecovery';
 import { useAppStore } from '../store/useStore';
 
 interface PinLockProps {
-  correctPin?: string;
-  onUnlock: (pin: string) => void;
+  onUnlock: (pin: string) => boolean | void;
   user?: User;
   onBack?: () => void;
 }
 
-export function PinLock({ correctPin, onUnlock, user, onBack }: PinLockProps) {
+export function PinLock({ onUnlock, user, onBack }: PinLockProps) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState(false);
   const [showPin, setShowPin] = useState(false);
@@ -21,9 +20,8 @@ export function PinLock({ correctPin, onUnlock, user, onBack }: PinLockProps) {
 
   useEffect(() => {
     if (pin.length === 4) {
-      if (!correctPin || pin === correctPin) {
-        onUnlock(pin);
-      } else {
+      const result = onUnlock(pin);
+      if (result === false) {
         setError(true);
         setTimeout(() => {
           setPin('');
@@ -31,7 +29,7 @@ export function PinLock({ correctPin, onUnlock, user, onBack }: PinLockProps) {
         }, 500);
       }
     }
-  }, [pin, correctPin, onUnlock]);
+  }, [pin, onUnlock]);
 
   const handleNumberClick = (num: string) => {
     if (pin.length < 4) {
@@ -54,7 +52,7 @@ export function PinLock({ correctPin, onUnlock, user, onBack }: PinLockProps) {
             updateUser(user.id, { pin: newPin });
             onUnlock(newPin);
           } else {
-            onUnlock(correctPin || '0000');
+            onUnlock('0000');
           }
         }} 
       />

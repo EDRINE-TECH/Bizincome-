@@ -13,7 +13,6 @@ export function AdminGenerator() {
   const [duration, setDuration] = useState('1 Month');
   const [dailyTime, setDailyTime] = useState('12:00');
   const [dailyAmPm, setDailyAmPm] = useState('AM');
-  const [plan, setPlan] = useState('Free plan');
   const [maxProducts, setMaxProducts] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
   
@@ -29,6 +28,9 @@ export function AdminGenerator() {
   const [copied, setCopied] = useState(false);
   const [adminResetCodeOutput, setAdminResetCodeOutput] = useState('');
 
+  const [existingBusinessCodeInput, setExistingBusinessCodeInput] = useState('');
+  const [newBusinessCodeInput, setNewBusinessCodeInput] = useState('');
+
   const handleGenerateResetCode = () => {
     if (recoveryCode.length === 6) {
       // Just a simple hash/generator for MVP since there's no backend
@@ -42,6 +44,8 @@ export function AdminGenerator() {
   const handleGenerate = () => {
     let finalDuration = duration;
     let finalExpiryText = '';
+    let expTimestamp = 0;
+    const now = new Date();
     
     if (duration === 'Daily') {
       let [h, m] = dailyTime.split(':');
@@ -54,6 +58,14 @@ export function AdminGenerator() {
       
       finalDuration = `Daily ${hours}:${m} ${dailyAmPm}`;
       finalExpiryText = `Daily by ${hours}:${m} ${dailyAmPm}`;
+
+      // Expire tomorrow at specified time
+      now.setDate(now.getDate() + 1);
+      let expHours = parseInt(h, 10) || 0;
+      if (dailyAmPm === 'PM' && expHours < 12) expHours += 12;
+      if (dailyAmPm === 'AM' && expHours === 12) expHours = 0;
+      now.setHours(expHours, parseInt(m, 10) || 0, 0, 0);
+      expTimestamp = now.getTime();
     } else if (duration === 'Custom Date') {
       let [fh, fm] = (customFromTime || '12:00').split(':');
       let fHours = parseInt(fh, 10) || 0;
@@ -69,33 +81,45 @@ export function AdminGenerator() {
 
       finalDuration = `Custom: ${customFromDate} ${fHours}:${fm} ${customFromAmPm} to ${customToDate} ${tHours}:${tm} ${customToAmPm}`;
       finalExpiryText = `${customToDate} ${tHours}:${tm} ${customToAmPm}`;
+
+      if (customToDate) {
+        const d = new Date(customToDate);
+        if (!isNaN(d.getTime())) {
+          let expHours = parseInt(th, 10) || 0;
+          if (customToAmPm === 'PM' && expHours < 12) expHours += 12;
+          if (customToAmPm === 'AM' && expHours === 12) expHours = 0;
+          d.setHours(expHours, parseInt(tm, 10) || 0, 0, 0);
+          expTimestamp = d.getTime();
+        }
+      }
+    } else {
+      if (duration === '1 Month') now.setMonth(now.getMonth() + 1);
+      else if (duration === '3 Months') now.setMonth(now.getMonth() + 3);
+      else if (duration === '6 Months') now.setMonth(now.getMonth() + 6);
+      else if (duration === '1 Year') now.setFullYear(now.getFullYear() + 1);
+      else if (duration === 'Lifetime') now.setFullYear(now.getFullYear() + 100);
+      expTimestamp = now.getTime();
     }
 
+    const codeToUse = existingBusinessCodeInput || newBusinessCodeInput;
     const payload = {
+      bId: codeToUse,
       s: shopName,
       l: location,
       c: district,
       t: finalDuration,
-      p: plan,
+      exp: expTimestamp,
       mp: maxProducts !== '' ? parseInt(maxProducts, 10) : undefined,
       ts: Date.now()
     };
     const code = btoa(JSON.stringify(payload));
     setGeneratedCode(code);
 
-    const now = new Date();
-    if (duration === 'Daily') now.setDate(now.getDate() + 1);
-    else if (duration === '1 Month') now.setMonth(now.getMonth() + 1);
-    else if (duration === '3 Months') now.setMonth(now.getMonth() + 3);
-    else if (duration === '6 Months') now.setMonth(now.getMonth() + 6);
-    else if (duration === '1 Year') now.setFullYear(now.getFullYear() + 1);
-    else if (duration === 'Lifetime') now.setFullYear(now.getFullYear() + 100);
-
     const formatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     if (duration === 'Daily' || duration === 'Custom Date') {
       setGeneratedExpiry(finalExpiryText);
     } else {
-      setGeneratedExpiry(duration === 'Lifetime' ? 'Lifetime' : formatter.format(now));
+      setGeneratedExpiry(duration === 'Lifetime' ? 'Lifetime' : formatter.format(new Date(expTimestamp)));
     }
     setCopied(false);
   };
@@ -105,6 +129,55 @@ export function AdminGenerator() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  useEffect(() => {
+    const fetchBusiness = async () => {
+      if (existingBusinessCodeInput) {
+        // Try local store for existing business
+        const biz = useAppStore.getState().businesses.find(b => b.id.toUpperCase() === existingBusinessCodeInput.toUpperCase());
+        if (biz) {
+          setShopName(biz.name || '');
+          setLocation(biz.location || '');
+          setDistrict(biz.district || '');
+          return;
+        }
+
+        // Try supabase if configured
+        try {
+          const { isSupabaseConfigured, supabase } = await import('../lib/supabase');
+          if (isSupabaseConfigured()) {
+            const { data, error } = await supabase
+              .from('businesses')
+              .select('*')
+              .ilike('id', existingBusinessCodeInput)
+              .single();
+              
+            if (data && !error) {
+              setShopName(data.name || '');
+              setLocation(data.location || '');
+              setDistrict(data.district || '');
+            }
+          }
+        } catch (e) {
+          console.error("Failed to fetch business by code", e);
+        }
+      } else if (newBusinessCodeInput) {
+        // Try local draft first (for same-device testing)
+        try {
+          const draftStr = localStorage.getItem('newBusinessFormDraft');
+          if (draftStr) {
+             const draft = JSON.parse(draftStr);
+             if (draft.name || draft.location || draft.district) {
+               setShopName(draft.name || '');
+               setLocation(draft.location || '');
+               setDistrict(draft.district || '');
+             }
+          }
+        } catch(e) {}
+      }
+    };
+    fetchBusiness();
+  }, [existingBusinessCodeInput, newBusinessCodeInput]);
 
   useEffect(() => {
     if (currentBusiness) {
@@ -144,6 +217,52 @@ export function AdminGenerator() {
           </div>
 
           <div className="space-y-5">
+            {/* Existing Business Code Paste */}
+            <div className="mb-4 p-5 bg-blue-50/50 rounded-2xl border border-blue-100">
+              <label className="block text-sm font-bold text-gray-700 mb-2">
+                Paste Activation existing business code
+              </label>
+              <div className="relative">
+                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+                  <KeyRound size={20} />
+                </div>
+                <input 
+                  type="text" 
+                  value={existingBusinessCodeInput}
+                  onChange={(e) => {
+                    setExistingBusinessCodeInput(e.target.value);
+                    setNewBusinessCodeInput('');
+                  }}
+                  className="w-full pl-11 pr-4 py-3.5 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 bg-white uppercase" 
+                  placeholder="Paste existing business code here"
+                />
+              </div>
+              <p className="text-xs text-gray-500 mt-2 font-medium">If pasted, Shop Name, Location, and District will auto-fill.</p>
+            </div>
+
+            {/* New Business Code Paste */}
+            <div className="mb-8 p-5 bg-gray-50/50 rounded-2xl border border-gray-200">
+              <label className="block text-sm font-bold text-gray-700 mb-2">
+                Paste new business code
+              </label>
+              <div className="relative">
+                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+                  <KeyRound size={20} />
+                </div>
+                <input 
+                  type="text" 
+                  value={newBusinessCodeInput}
+                  onChange={(e) => {
+                    setNewBusinessCodeInput(e.target.value);
+                    setExistingBusinessCodeInput('');
+                  }}
+                  className="w-full pl-11 pr-4 py-3.5 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-gray-300 outline-none transition-shadow text-gray-900 bg-white uppercase" 
+                  placeholder="Paste new business code here"
+                />
+              </div>
+              <p className="text-xs text-gray-500 mt-2 font-medium">If pasted, Shop Name, Location, and District will auto-fill.</p>
+            </div>
+
             {/* Shop Name */}
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-2">
@@ -285,21 +404,6 @@ export function AdminGenerator() {
               </div>
             )}
 
-            {/* Plan */}
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">
-                Plan
-              </label>
-              <select 
-                value={plan}
-                onChange={(e) => setPlan(e.target.value)}
-                className="w-full px-4 py-3.5 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 appearance-none bg-white bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22currentColor%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M5.23%207.21a.75.75%200%20011.06.02L10%2011.168l3.71-3.938a.75.75%200%20111.08%201.04l-4.25%204.5a.75.75%200%2001-1.08%200l-4.25-4.5a.75.75%200%2001.02-1.06z%22%20clip-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E')] bg-no-repeat bg-[position:right_1rem_center] pr-10"
-              >
-                <option value="Free plan">Free plan</option>
-                <option value="Pro plan">Pro plan</option>
-              </select>
-            </div>
-
             {/* Number of Products */}
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-2">
@@ -403,8 +507,7 @@ export function AdminGenerator() {
 
         {/* Footer */}
         <div className="mt-8 text-center pb-8">
-          <p className="text-sm font-bold text-gray-400 mb-1 tracking-wider uppercase text-[11px]">Bizincome v1.0</p>
-          <p className="text-xs text-gray-400 font-medium">@ AKAMPULIRA EDRINE EDDYMAN</p>
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">@ 2026 Bizincome v1.0 by EDDYMAN TECH GROUP. All rights reserved</p>
         </div>
       </div>
     </div>

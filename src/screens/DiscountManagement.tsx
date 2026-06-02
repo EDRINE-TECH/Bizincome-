@@ -11,7 +11,7 @@ export function DiscountManagement() {
 
   const activeProducts = products.filter(p => !p.isArchived && p.businessId === currentBusiness?.id);
   const activeCustomers = customers?.filter(c => c.businessId === currentBusiness?.id) || [];
-  const activeDiscounts = discounts.filter(d => d.businessId === currentBusiness?.id);
+  const activeDiscounts = (discounts || []).filter(d => d.businessId === currentBusiness?.id);
 
   const [name, setName] = useState('');
   const [value, setValue] = useState('');

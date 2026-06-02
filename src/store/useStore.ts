@@ -1,10 +1,27 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { hashPin, verifyPin } from '../lib/auth';
 import { 
-  Transaction, Product, Debt, Business, User, Attendance, AuditLog, Reminder, Target, DiscountRule, Supplier, Summary, AppSettings, Customer 
+  Transaction, Product, Debt, Business, User, Attendance, DiscrepancyLog, Reminder, Target, DiscountRule, Supplier, Summary, AppSettings, Customer 
 } from '../types';
+import { 
+  liveSyncUpsert, 
+  liveSyncDelete, 
+  liveSyncBulkUpsert, 
+  liveSyncSettingsUpsert, 
+  pullAllFromSupabase,
+  syncFullStateToSupabase
+} from '../lib/supabaseSync';
 
 export type { Transaction, Product, Debt, Business, User, Attendance };
+
+const mergeData = (local: any[], remote: any[]) => {
+  if (!remote || !remote.length) return local || [];
+  if (!local || !local.length) return remote;
+  const map = new Map(local.map(i => [i.id, i]));
+  remote.forEach(i => map.set(i.id, i));
+  return Array.from(map.values());
+};
 
 interface AppState {
   transactions: Transaction[];
@@ -15,7 +32,7 @@ interface AppState {
   currentBusiness: Business | null;
   currentUser: User | null;
   attendances: Attendance[];
-  auditLogs: AuditLog[];
+  discrepancies: DiscrepancyLog[];
   reminders: Reminder[];
   targets: Target[];
   discounts: DiscountRule[];
@@ -31,17 +48,18 @@ interface AppState {
   recoveryAttempts: number;
   lockoutTime?: number | null;
 
-  login: (userId: string, pin: string) => boolean;
+  login: (userId: string, pin: string, businessId?: string) => boolean;
   logout: () => void;
 
   setCurrentBusiness: (id: string) => void;
 
   setupInitialData: (ownerName: string, pin: string, businessName: string, location: string, district: string, startingCapital: number) => void;
+  recoverAdminUser: () => void;
 
   addCategory: (c: string) => void;
   renameCategory: (oldCat: string, newCat: string) => void;
 
-  addBusiness: (b: Omit<Business, 'id'>) => string;
+  addBusiness: (b: Omit<Business, 'id'> & { id?: string }) => string;
   updateBusiness: (id: string, b: Partial<Business>) => void;
 
   addUser: (u: Omit<User, 'id'>) => string;
@@ -92,9 +110,9 @@ interface AppState {
   deleteAttendances: (ids: string[]) => void;
 
   logAction: (actionType: string, entityType: string, entityId: string, description: string) => void;
-  clearAuditLogs: () => void;
-  deleteAuditLog: (id: string) => void;
-  deleteAuditLogs: (ids: string[]) => void;
+  logDiscrepancy: (userId: string, userName: string, action: string, expectedAmount: number, typedAmount: number, difference: number, reason: string) => void;
+  clearDiscrepancies: () => void;
+  deleteDiscrepancy: (id: string) => void;
   
   clearTeamMembers: () => void;
 
@@ -105,6 +123,9 @@ interface AppState {
   resetData: () => void;
 
   importData: (data: any) => void;
+  syncToCloud: () => Promise<boolean>;
+  pullFromCloud: () => Promise<boolean>;
+  joinBusiness: (businessId: string) => Promise<boolean>;
 }
 
 export const useAppStore = create<AppState>()(
@@ -118,7 +139,7 @@ export const useAppStore = create<AppState>()(
       currentBusiness: null,
       currentUser: null,
       attendances: [],
-      auditLogs: [],
+      discrepancies: [],
       reminders: [],
       targets: [],
       discounts: [],
@@ -131,11 +152,25 @@ export const useAppStore = create<AppState>()(
       recoveryAttempts: 0,
 
       setupInitialData: (ownerName, pin, businessName, location, district, startingCapital) => {
-        const ownerId = crypto.randomUUID();
+        const ownerId = 'OWNER001';
         const businessId = crypto.randomUUID();
         const b: Business = { id: businessId, name: businessName, ownerId, location, district, startingCapital };
-        const u: User = { id: ownerId, name: ownerName, role: 'owner', pin, businessIds: [businessId] };
+        const u: User = { id: ownerId, name: ownerName, role: 'owner', pin: hashPin(pin), businessIds: [businessId] };
         set({ businesses: [b], users: [u], currentBusiness: b, currentUser: u });
+        
+        // Async live sync to Cloud Database
+        liveSyncUpsert('users', u);
+        liveSyncUpsert('businesses', b);
+      },
+
+      recoverAdminUser: () => {
+        set(state => {
+           if (state.users.length > 0) return state;
+           const bId = state.businesses.length > 0 ? state.businesses[0].id : crypto.randomUUID();
+           const u: User = { id: 'OWNER001', name: 'Admin', role: 'owner', pin: hashPin('1234'), businessIds: [bId] };
+           liveSyncUpsert('users', u);
+           return { users: [u] };
+        });
       },
 
       addCategory: (c) => {
@@ -152,15 +187,60 @@ export const useAppStore = create<AppState>()(
         get().logAction('RENAME_CATEGORY', 'category', oldCat, `Renamed category from ${oldCat} to ${newCat}`);
       },
 
-      login: (userId, pin) => {
+      login: (userId, pin, businessId) => {
         const state = get();
         const user = state.users.find(u => u.id === userId);
-        if (user && user.pin === pin) {
-          // If the user has access to multiple businesses, we pick the first one
-          const activeBiz = state.businesses.find(b => user.businessIds.includes(b.id));
+        
+        let isValid = false;
+        if (user) {
+          if (user.pin.startsWith('$2a$') || user.pin.startsWith('$2b$') || user.pin.startsWith('$2y$')) {
+            isValid = verifyPin(pin, user.pin);
+          } else {
+            isValid = user.pin === pin;
+          }
+        }
+
+        if (user && isValid) {
+          // If the user has access to multiple businesses, we pick the first one, unless businessId is explicitly requested
+          const safeBusinessIds = user.businessIds || [];
+          const activeBiz = businessId 
+            ? state.businesses.find(b => b.id === businessId && safeBusinessIds.includes(b.id))
+            : state.businesses.find(b => safeBusinessIds.includes(b.id));
+            
           set({ currentUser: user, currentBusiness: activeBiz || null });
           get().addAttendance(user.id);
           get().logAction('LOGIN', 'user', user.id, `User ${user.name} logged in`);
+
+          // Background Pull to download and synchronize multi-device data from Cloud Supabase
+          pullAllFromSupabase(safeBusinessIds, user.id).then(pulledData => {
+            if (pulledData) {
+              set(prev => ({
+                businesses: mergeData(prev.businesses, pulledData.businesses),
+                users: mergeData(prev.users, pulledData.users),
+                products: mergeData(prev.products, pulledData.products),
+                transactions: mergeData(prev.transactions, pulledData.transactions),
+                debts: mergeData(prev.debts, pulledData.debts),
+                suppliers: mergeData(prev.suppliers, pulledData.suppliers),
+                customers: mergeData(prev.customers, pulledData.customers),
+                attendances: mergeData(prev.attendances, pulledData.attendances),
+                discrepancies: mergeData(prev.discrepancies, pulledData.discrepancies),
+                reminders: mergeData(prev.reminders, pulledData.reminders),
+                targets: mergeData(prev.targets, pulledData.targets),
+                discounts: mergeData(prev.discounts, pulledData.discounts),
+                settings: pulledData.settings || prev.settings,
+              }));
+
+              // Refresh active business context based on downloaded profiles
+              const refreshedState = get();
+              const refreshedBiz = businessId 
+                ? refreshedState.businesses.find(b => b.id === businessId && (user.businessIds || []).includes(b.id)) 
+                : refreshedState.businesses.find(b => (user.businessIds || []).includes(b.id));
+              set({ currentBusiness: refreshedBiz || null });
+            }
+          }).catch(err => {
+            console.error('Supabase synchronous load failed:', err);
+          });
+
           return true;
         }
         return false;
@@ -181,7 +261,11 @@ export const useAppStore = create<AppState>()(
       },
 
       addBusiness: (b) => {
-        const id = crypto.randomUUID();
+        // Generate an 8-character code based on business name if id not provided
+        const prefix = b.name.replace(/[^a-zA-Z0-9]/g, '').substring(0, 3).toUpperCase();
+        const randStr = Math.random().toString(36).substring(2, 8).toUpperCase();
+        const id = b.id || (prefix + randStr).substring(0, 8).padEnd(8, 'X');
+
         set(state => {
           const newB = { ...b, id };
           const newUsers = state.users.map(u => 
@@ -189,6 +273,11 @@ export const useAppStore = create<AppState>()(
           );
           return { businesses: [...state.businesses, newB], users: newUsers };
         });
+        const ownerUser = get().users.find(u => u.id === b.ownerId);
+        if (ownerUser) {
+          liveSyncUpsert('users', ownerUser);
+        }
+        liveSyncUpsert('businesses', { ...b, id });
         get().logAction('CREATE_BUSINESS', 'business', id, `Created business ${b.name}`);
         return id;
       },
@@ -201,22 +290,52 @@ export const useAppStore = create<AppState>()(
             currentBusiness: state.currentBusiness?.id === id ? { ...state.currentBusiness, ...b } : state.currentBusiness
           };
         });
+        const updatedBiz = get().businesses.find(x => x.id === id);
+        if (updatedBiz) {
+          liveSyncUpsert('businesses', updatedBiz);
+        }
         get().logAction('UPDATE_BUSINESS', 'business', id, `Updated business settings`);
       },
 
       addUser: (u) => {
-        const id = crypto.randomUUID();
-        set(state => ({ users: [...state.users, { ...u, id }] }));
+        const state = get();
+        let id = '';
+        if ((u as any).id) {
+          id = (u as any).id;
+        } else if (u.role === 'owner') {
+          id = `OWN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        } else {
+          const employees = state.users.filter(user => user.role === 'employee');
+          const nextNum = employees.length + 1;
+          id = `EMP${nextNum.toString().padStart(3, '0')}`;
+        }
+        const hashedPin = hashPin(u.pin);
+        
+        set(state => ({ users: [...state.users, { ...u, id, pin: hashedPin }] }));
+        const addedUser = get().users.find(x => x.id === id);
+        if (addedUser) {
+          liveSyncUpsert('users', addedUser);
+        }
         get().logAction('ADD_USER', 'user', id, `Added user ${u.name}`);
         return id;
       },
 
       updateUser: (id, u) => {
         const existing = get().users.find(x => x.id === id);
+        let updatedUser = { ...u };
+        
+        if (u.pin && u.pin !== existing?.pin) {
+          updatedUser.pin = hashPin(u.pin);
+        }
+
         set(state => ({
-          users: state.users.map(x => x.id === id ? { ...x, ...u } : x)
+          users: state.users.map(x => x.id === id ? { ...x, ...updatedUser } : x)
         }));
-        const userName = u.name || existing?.name || id;
+        const updated = get().users.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('users', updated);
+        }
+        const userName = updatedUser.name || existing?.name || id;
         get().logAction('UPDATE_USER', 'user', id, `Updated user ${userName}`);
       },
 
@@ -224,6 +343,7 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           users: state.users.filter(x => x.id !== id)
         }));
+        liveSyncDelete('users', id);
         get().logAction('DELETE_USER', 'user', id, `Removed user`);
       },
 
@@ -231,9 +351,11 @@ export const useAppStore = create<AppState>()(
         const id = crypto.randomUUID();
         const { currentBusiness } = get();
         if (!currentBusiness) return '';
+        const newItem = { ...p, id, businessId: currentBusiness.id };
         set(state => ({
-          products: [...state.products, { ...p, id, businessId: currentBusiness.id }]
+          products: [...state.products, newItem]
         }));
+        liveSyncUpsert('products', newItem);
         get().recordFirstActivity();
         get().logAction('CREATE_PRODUCT', 'product', id, `Added product: ${p.name}`);
         return id;
@@ -250,6 +372,7 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           products: [...state.products, ...newProducts]
         }));
+        liveSyncBulkUpsert('products', newProducts);
         get().recordFirstActivity();
         get().logAction('CREATE_PRODUCTS', 'product', 'batch', `Added ${newProducts.length} multiple products`);
       },
@@ -259,6 +382,10 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           products: state.products.map(x => x.id === id ? { ...x, ...p } : x)
         }));
+        const updated = get().products.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('products', updated);
+        }
         get().recordFirstActivity();
         const productName = p.name || existing?.name || id;
         get().logAction('UPDATE_PRODUCT', 'product', id, `Updated product: ${productName}`);
@@ -269,6 +396,10 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           products: state.products.map(x => x.id === id ? { ...x, isArchived: true } : x)
         }));
+        const updated = get().products.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('products', updated);
+        }
         get().recordFirstActivity();
         get().logAction('DELETE_PRODUCT', 'product', id, `Deleted product: ${product?.name || id}`);
       },
@@ -281,6 +412,7 @@ export const useAppStore = create<AppState>()(
           ...t, id, businessId: currentBusiness.id, userId: currentUser.id, profit: (t.sales || 0) - (t.expenses || 0)
         };
         set(state => ({ transactions: [newTx, ...state.transactions] }));
+        liveSyncUpsert('transactions', newTx);
         get().recordFirstActivity();
         const amount = t.type === 'expense' ? t.expenses : t.sales;
         const noteMsg = (t as any).note ? ` Reason: ${(t as any).note}` : '';
@@ -299,6 +431,7 @@ export const useAppStore = create<AppState>()(
           profit: (t.sales || t.amount || 0) - (t.expenses || 0)
         }));
         set(state => ({ transactions: [...newTxs, ...state.transactions] }));
+        liveSyncBulkUpsert('transactions', newTxs);
         get().recordFirstActivity();
         get().logAction('CREATE_TRANSACTIONS', 'transaction', 'batch', `Added ${newTxs.length} multiple transactions`);
       },
@@ -308,6 +441,10 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           transactions: state.transactions.map(x => x.id === id ? { ...x, ...t, profit: (t.sales ?? x.sales) - (t.expenses ?? x.expenses) } : x)
         }));
+        const updated = get().transactions.find(tx => tx.id === id);
+        if (updated) {
+          liveSyncUpsert('transactions', updated);
+        }
         const amount = existing?.type === 'expense' ? existing?.expenses : existing?.sales;
         const noteMsg = (t as any).note || existing?.note ? ` Reason: ${(t as any).note || existing?.note}` : '';
         get().logAction('UPDATE_TRANSACTION', 'transaction', id, `Updated transaction: ${(existing?.type || 'record').toUpperCase()} UGX ${amount || 0}.${noteMsg}`);
@@ -318,6 +455,7 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           transactions: state.transactions.filter(x => x.id !== id)
         }));
+        liveSyncDelete('transactions', id);
         const amount = existing?.type === 'expense' ? existing?.expenses : existing?.sales;
         const noteMsg = existing?.note ? ` Reason: ${existing?.note}` : '';
         get().logAction('DELETE_TRANSACTION', 'transaction', id, `Deleted transaction: ${(existing?.type || 'record').toUpperCase()} UGX ${amount || 0}.${noteMsg}`);
@@ -327,7 +465,9 @@ export const useAppStore = create<AppState>()(
         const id = crypto.randomUUID();
         const { currentBusiness } = get();
         if (!currentBusiness) return '';
-        set(state => ({ debts: [...state.debts, { ...d, id, businessId: currentBusiness.id }] }));
+        const item = { ...d, id, businessId: currentBusiness.id };
+        set(state => ({ debts: [...state.debts, item] }));
+        liveSyncUpsert('debts', item);
         get().logAction('CREATE_DEBT', 'debt', id, `Added debt for ${d.customerName} of UGX ${d.amount}`);
         return id;
       },
@@ -337,6 +477,10 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           debts: state.debts.map(x => x.id === id ? { ...x, ...d } : x)
         }));
+        const updated = get().debts.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('debts', updated);
+        }
         get().logAction('UPDATE_DEBT', 'debt', id, `Updated debt for ${existing?.customerName || 'customer'} of UGX ${existing?.amount || 0}`);
       },
 
@@ -345,6 +489,10 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           debts: state.debts.map(x => x.id === id ? { ...x, status: 'paid' } : x)
         }));
+        const updated = get().debts.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('debts', updated);
+        }
         get().logAction('PAY_DEBT', 'debt', id, `Marked debt paid for ${existing?.customerName || 'customer'} of UGX ${existing?.amount || 0}`);
       },
 
@@ -352,24 +500,43 @@ export const useAppStore = create<AppState>()(
         const id = crypto.randomUUID();
         const { currentBusiness } = get();
         if (!currentBusiness) return '';
-        set(state => ({ reminders: [...state.reminders, { ...r, id, businessId: currentBusiness.id }] }));
+        const item = { ...r, id, businessId: currentBusiness.id };
+        set(state => ({ reminders: [...state.reminders, item] }));
+        liveSyncUpsert('reminders', item);
         return id;
       },
-      updateReminder: (id, r) => set(state => ({
-        reminders: state.reminders.map(x => x.id === id ? { ...x, ...r } : x)
-      })),
-      toggleReminder: (id) => set(state => ({
-        reminders: state.reminders.map(x => x.id === id ? { ...x, isActive: !x.isActive } : x)
-      })),
-      deleteReminder: (id) => set(state => ({
-        reminders: state.reminders.filter(x => x.id !== id)
-      })),
+      updateReminder: (id, r) => {
+        set(state => ({
+          reminders: state.reminders.map(x => x.id === id ? { ...x, ...r } : x)
+        }));
+        const updated = get().reminders.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('reminders', updated);
+        }
+      },
+      toggleReminder: (id) => {
+        set(state => ({
+          reminders: state.reminders.map(x => x.id === id ? { ...x, isActive: !x.isActive } : x)
+        }));
+        const updated = get().reminders.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('reminders', updated);
+        }
+      },
+      deleteReminder: (id) => {
+        set(state => ({
+          reminders: state.reminders.filter(x => x.id !== id)
+        }));
+        liveSyncDelete('reminders', id);
+      },
 
       addTarget: (t) => {
         const id = crypto.randomUUID();
         const { currentBusiness } = get();
         if (!currentBusiness) return '';
-        set(state => ({ targets: [...state.targets, { ...t, id, businessId: currentBusiness.id }] }));
+        const item = { ...t, id, businessId: currentBusiness.id };
+        set(state => ({ targets: [...state.targets, item] }));
+        liveSyncUpsert('targets', item);
         get().logAction('CREATE_TARGET', 'target', id, `Added ${t.period} target for UGX ${t.targetAmount}`);
         return id;
       },
@@ -378,6 +545,10 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           targets: state.targets.map(x => x.id === id ? { ...x, ...t } : x)
         }));
+        const updated = get().targets.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('targets', updated);
+        }
         get().logAction('UPDATE_TARGET', 'target', id, `Updated ${existing?.period || ''} target for UGX ${existing?.targetAmount || 0}`);
       },
       deleteTarget: (id) => {
@@ -385,6 +556,7 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           targets: state.targets.filter(x => x.id !== id)
         }));
+        liveSyncDelete('targets', id);
         get().logAction('DELETE_TARGET', 'target', id, `Deleted ${existing?.period || ''} target for UGX ${existing?.targetAmount || 0}`);
       },
 
@@ -392,7 +564,9 @@ export const useAppStore = create<AppState>()(
         const id = crypto.randomUUID();
         const { currentBusiness } = get();
         if (!currentBusiness) return '';
-        set(state => ({ discounts: [...state.discounts, { ...d, id, businessId: currentBusiness.id }] }));
+        const item = { ...d, id, businessId: currentBusiness.id };
+        set(state => ({ discounts: [...state.discounts, item] }));
+        liveSyncUpsert('discounts', item);
         get().logAction('CREATE_DISCOUNT', 'discount', id, `Added discount: ${d.name}`);
         return id;
       },
@@ -401,6 +575,10 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           discounts: state.discounts.map(x => x.id === id ? { ...x, ...d } : x)
         }));
+        const updated = get().discounts.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('discounts', updated);
+        }
         get().logAction('UPDATE_DISCOUNT', 'discount', id, `Updated discount: ${existing?.name || ''}`);
       },
       deleteDiscount: (id) => {
@@ -408,6 +586,7 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           discounts: state.discounts.filter(x => x.id !== id)
         }));
+        liveSyncDelete('discounts', id);
         get().logAction('DELETE_DISCOUNT', 'discount', id, `Deleted discount: ${existing?.name || ''}`);
       },
 
@@ -415,7 +594,9 @@ export const useAppStore = create<AppState>()(
     const id = crypto.randomUUID();
     const { currentBusiness } = get();
     if (!currentBusiness) return '';
-    set(state => ({ customers: [...(state.customers || []), { ...c, id, businessId: currentBusiness.id, createdAt: new Date().toISOString() }] }));
+    const item = { ...c, id, businessId: currentBusiness.id, createdAt: new Date().toISOString() };
+    set(state => ({ customers: [...(state.customers || []), item] }));
+    liveSyncUpsert('customers', item);
     get().logAction('CREATE_CUSTOMER', 'customer', id, `Added customer: ${c.name}`);
     return id;
   },
@@ -424,6 +605,10 @@ export const useAppStore = create<AppState>()(
     set(state => ({
       customers: (state.customers || []).map(x => x.id === id ? { ...x, ...c } : x)
     }));
+    const updated = get().customers?.find(x => x.id === id);
+    if (updated) {
+      liveSyncUpsert('customers', updated);
+    }
     const customerName = c.name || existing?.name || id;
     get().logAction('UPDATE_CUSTOMER', 'customer', id, `Updated customer: ${customerName}`);
   },
@@ -432,15 +617,17 @@ export const useAppStore = create<AppState>()(
     set(state => ({
       customers: (state.customers || []).filter(x => x.id !== id)
     }));
+    liveSyncDelete('customers', id);
     get().logAction('DELETE_CUSTOMER', 'customer', id, `Deleted customer: ${existing?.name || ''}`);
   },
 
   addSupplier: (s) => {
         const id = crypto.randomUUID();
         const { currentBusiness } = get();
-        console.log("Adding supplier:", s, "Current Business:", currentBusiness);
         if (!currentBusiness) return '';
-        set(state => ({ suppliers: [...(state.suppliers || []), { ...s, id, businessId: currentBusiness.id }] }));
+        const item = { ...s, id, businessId: currentBusiness.id };
+        set(state => ({ suppliers: [...(state.suppliers || []), item] }));
+        liveSyncUpsert('suppliers', item);
         get().logAction('CREATE_SUPPLIER', 'supplier', id, `Added supplier: ${s.name}`);
         return id;
       },
@@ -449,6 +636,10 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           suppliers: (state.suppliers || []).map(x => x.id === id ? { ...x, ...s } : x)
         }));
+        const updated = get().suppliers?.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('suppliers', updated);
+        }
         const supplierName = s.name || existing?.name || id;
         get().logAction('UPDATE_SUPPLIER', 'supplier', id, `Updated supplier: ${supplierName}`);
       },
@@ -457,6 +648,7 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           suppliers: (state.suppliers || []).filter(x => x.id !== id)
         }));
+        liveSyncDelete('suppliers', id);
         get().logAction('DELETE_SUPPLIER', 'supplier', id, `Deleted supplier: ${existing?.name || ''}`);
       },
 
@@ -471,32 +663,47 @@ export const useAppStore = create<AppState>()(
           status: 'active',
           totalSales: 0
         };
-        set(state => ({ attendances: [a, ...state.attendances] }));
+        set(state => ({ attendances: [a, ...(state.attendances || [])] }));
+        liveSyncUpsert('attendances', a);
       },
-      updateAttendance: (id, a) => set(state => ({
-        attendances: state.attendances.map(x => x.id === id ? { ...x, ...a } : x)
-      })),
+      updateAttendance: (id, a) => {
+        set(state => ({
+          attendances: state.attendances.map(x => x.id === id ? { ...x, ...a } : x)
+        }));
+        const updated = get().attendances.find(x => x.id === id);
+        if (updated) {
+          liveSyncUpsert('attendances', updated);
+        }
+      },
       checkoutAttendance: (userId) => set(state => {
         const now = new Date().toISOString();
-        return {
-          attendances: state.attendances.map(a => 
-            (a.userId === userId && a.status === 'active') 
-              ? { ...a, status: 'logged_out', logoutTime: now } 
-              : a
-          )
-        };
+        const next = state.attendances.map(a => 
+          (a.userId === userId && a.status === 'active') 
+            ? { ...a, status: 'logged_out' as const, logoutTime: now } 
+            : a
+        ) as Attendance[];
+        next.forEach(a => {
+          if (a.userId === userId && a.status === 'logged_out' && a.logoutTime === now) {
+            liveSyncUpsert('attendances', a);
+          }
+        });
+        return { attendances: next };
       }),
       recordFirstActivity: () => set(state => {
         const { currentUser } = get();
         if (!currentUser) return state;
         const now = new Date().toISOString();
-        return {
-          attendances: state.attendances.map(a => 
-            (a.userId === currentUser.id && a.status === 'active' && !a.firstActivityTime) 
-              ? { ...a, firstActivityTime: now } 
-              : a
-          )
-        };
+        const next = state.attendances.map(a => 
+          (a.userId === currentUser.id && a.status === 'active' && !a.firstActivityTime) 
+            ? { ...a, firstActivityTime: now } 
+            : a
+        ) as Attendance[];
+        next.forEach(a => {
+          if (a.userId === currentUser.id && a.firstActivityTime === now) {
+            liveSyncUpsert('attendances', a);
+          }
+        });
+        return { attendances: next };
       }),
       clearAttendances: () => {
         const { currentBusiness } = get();
@@ -509,45 +716,62 @@ export const useAppStore = create<AppState>()(
         set(state => ({
           attendances: state.attendances.filter(a => a.id !== id)
         }));
+        liveSyncDelete('attendances', id);
         get().logAction('DELETE_ATTENDANCE', 'attendance', id, `Deleted attendance record`);
       },
       deleteAttendances: (ids) => {
         set(state => ({
           attendances: state.attendances.filter(a => !ids.includes(a.id))
         }));
+        ids.forEach(id => liveSyncDelete('attendances', id));
         get().logAction('DELETE_MULTIPLE_ATTENDANCE', 'attendance', 'multiple', `Deleted ${ids.length} attendance records`);
       },
 
-      logAction: (actionType, entityType, entityId, description) => {
-        const { currentUser, currentBusiness } = get();
-        if (!currentUser || !currentBusiness) return;
-        const log: AuditLog = {
+      logAction: () => {}, // Disabled feature, but keeping method because it's used thoroughly
+
+      logDiscrepancy: (userId, userName, action, expectedAmount, typedAmount, difference, reason) => {
+        const { currentBusiness } = get();
+        if (!currentBusiness) return;
+        const log: DiscrepancyLog = {
           id: crypto.randomUUID(),
-          userId: currentUser.id,
           businessId: currentBusiness.id,
-          actionType,
-          description,
-          entityId,
+          userId,
+          userName,
+          action,
+          expectedAmount,
+          typedAmount,
+          difference,
+          reason,
           timestamp: new Date().toISOString()
         };
-        set(state => ({ auditLogs: [log, ...state.auditLogs] }));
+        set(state => ({ discrepancies: [log, ...(state.discrepancies || [])] }));
+        liveSyncUpsert('discrepancies', log);
       },
-      clearAuditLogs: () => set(state => {
+      clearDiscrepancies: () => set(state => {
          const cb = get().currentBusiness;
-         return { auditLogs: state.auditLogs.filter(a => a.businessId !== cb?.id) }
+         return { discrepancies: (state.discrepancies || []).filter(a => a.businessId !== cb?.id) }
       }),
-      deleteAuditLog: (id) => set(state => ({
-         auditLogs: state.auditLogs.filter(a => a.id !== id)
-      })),
-      deleteAuditLogs: (ids) => set(state => ({
-         auditLogs: state.auditLogs.filter(a => !ids.includes(a.id))
-      })),
+      deleteDiscrepancy: (id) => {
+        set(state => ({
+           discrepancies: (state.discrepancies || []).filter(a => a.id !== id)
+        }));
+        liveSyncDelete('discrepancies', id);
+      },
       clearTeamMembers: () => set(state => {
         const cb = get().currentBusiness;
-        return { users: state.users.filter(u => !u.businessIds.includes(cb!.id) || u.role === 'owner') }
+        return { users: state.users.filter(u => !(u.businessIds || []).includes(cb!.id) || u.role === 'owner') }
       }),
       
-      updateSettings: (s) => set(state => ({ settings: { ...state.settings, ...s } })),
+      updateSettings: (s) => {
+        set(state => {
+          const nextSettings = { ...state.settings, ...s };
+          const cbId = get().currentBusiness?.id;
+          if (cbId) {
+            liveSyncSettingsUpsert(cbId, nextSettings);
+          }
+          return { settings: nextSettings };
+        });
+      },
       updateAdminPin: (adminPin) => set({ adminPin }),
       verifyAdminPin: (pin) => {
         const state = get();
@@ -571,7 +795,7 @@ export const useAppStore = create<AppState>()(
           currentBusiness: null,
           currentUser: null,
           attendances: [],
-          auditLogs: [],
+          discrepancies: [],
           reminders: [],
           targets: [],
           discounts: [],
@@ -581,7 +805,76 @@ export const useAppStore = create<AppState>()(
         });
       },
 
-      importData: (data) => set(state => ({ ...state, ...data }))
+      importData: (data) => set(state => ({ ...state, ...data })),
+      syncToCloud: async () => {
+        const state = get();
+        await syncFullStateToSupabase(state);
+        return true;
+      },
+      pullFromCloud: async () => {
+        const { currentBusiness, currentUser } = get();
+        if (!currentBusiness || !currentUser) return false;
+        try {
+          const safeBusinessIds = currentUser.businessIds || [];
+          const pulledData = await pullAllFromSupabase(safeBusinessIds, currentUser.id);
+          if (pulledData) {
+            set(prev => ({
+              businesses: mergeData(prev.businesses, pulledData.businesses),
+              users: mergeData(prev.users, pulledData.users),
+              products: mergeData(prev.products, pulledData.products),
+              transactions: mergeData(prev.transactions, pulledData.transactions),
+              debts: mergeData(prev.debts, pulledData.debts),
+              suppliers: mergeData(prev.suppliers, pulledData.suppliers),
+              customers: mergeData(prev.customers, pulledData.customers),
+              attendances: mergeData(prev.attendances, pulledData.attendances),
+              discrepancies: mergeData(prev.discrepancies, pulledData.discrepancies),
+              reminders: mergeData(prev.reminders, pulledData.reminders),
+              targets: mergeData(prev.targets, pulledData.targets),
+              discounts: mergeData(prev.discounts, pulledData.discounts),
+              settings: pulledData.settings || prev.settings,
+            }));
+            return true;
+          }
+        } catch (e) {
+          console.error("Manual pull from cloud failed:", e);
+        }
+        return false;
+      },
+      joinBusiness: async (businessId: string) => {
+        try {
+          const pulledData = await pullAllFromSupabase([businessId], '');
+          if (pulledData && pulledData.businesses && pulledData.businesses.length > 0) {
+            set(prev => {
+              const filterBiz = (items: any[]) => items.filter((x: any) => x.businessId !== businessId);
+              const mergeUsers = [ ...prev.users.filter(u => !(u.businessIds || []).includes(businessId)), ...(pulledData.users || []) ];
+              const newBiz = [ ...prev.businesses.filter(b => b.id !== businessId), ...pulledData.businesses ];
+              return {
+                businesses: newBiz,
+                users: mergeUsers,
+                products: [ ...filterBiz(prev.products), ...(pulledData.products || []) ],
+                transactions: [ ...filterBiz(prev.transactions), ...(pulledData.transactions || []) ],
+                debts: [ ...filterBiz(prev.debts), ...(pulledData.debts || []) ],
+                suppliers: [ ...filterBiz(prev.suppliers), ...(pulledData.suppliers || []) ],
+                customers: [ ...filterBiz(prev.customers), ...(pulledData.customers || []) ],
+                attendances: [ ...filterBiz(prev.attendances), ...(pulledData.attendances || []) ],
+                discrepancies: [ ...filterBiz(prev.discrepancies), ...(pulledData.discrepancies || []) ],
+                reminders: [ ...filterBiz(prev.reminders), ...(pulledData.reminders || []) ],
+                targets: [ ...filterBiz(prev.targets), ...(pulledData.targets || []) ],
+                discounts: [ ...filterBiz(prev.discounts), ...(pulledData.discounts || []) ],
+                settings: pulledData.settings || prev.settings,
+              };
+            });
+            // Automatically set current business if there's no business set
+            if (!get().currentBusiness) {
+              get().setCurrentBusiness(businessId);
+            }
+            return true;
+          }
+        } catch (e) {
+          console.error("Failed to join business from cloud:", e);
+        }
+        return false;
+      }
     }),
     { name: 'bizincome-storage' }
   )

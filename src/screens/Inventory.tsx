@@ -5,8 +5,9 @@ import { Plus, Search, Edit2, Trash2, Package, AlertTriangle, FileText, FileType
 import { cn, formatCurrency, formatCurrencyInput, parseCurrencyInput, formatUgandanPhone } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { getMaxProductsLimit, getBaseProductsCount } from '../lib/activation';
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
+import { downloadBarcodePDF, printBarcodeLabel, downloadBarcodeWordDoc } from '../lib/barcode';
 
 export function Inventory() {
   const { transactions, products, addProduct, updateProduct, deleteProduct, categories, addCategory, currentBusiness, suppliers, addSupplier, updateSupplier, addDebt } = useAppStore();
@@ -44,7 +45,7 @@ export function Inventory() {
     // Exclude archived products
     if (p.isArchived) return false;
     // Only show products for current business
-    if (p.businessId && currentBusiness && p.businessId !== currentBusiness.id) {
+    if (currentBusiness && p.businessId !== currentBusiness.id) {
       return false;
     }
     const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase());
@@ -53,32 +54,30 @@ export function Inventory() {
 
   const { totalCostOfGoods, totalExpectedSales } = useMemo(() => {
     let cost = 0;
-    
-    // total sales all time
-    const salesTotalAllTime = transactions
-      .filter(t => t.type === 'sale')
-      .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
+    let expectedSales = 0;
 
     filteredProducts.forEach(p => {
       if ((p as any).variants && (p as any).variants.length > 0) {
         (p as any).variants.forEach((v: any) => {
           const qty = v.quantity || 0;
           const bp = v.buyingPrice || 0;
+          const sp = v.sellingPrice || p.price || 0;
           const exps = (v.expenses || []).reduce((s: number, e: any) => s + (e.amount || 0), 0);
           cost += (qty * bp) + exps;
+          expectedSales += (qty * sp);
         });
       } else {
         const qty = p.stock || p.quantity || 0;
         const bp = p.costPrice || p.buyingPrice || 0;
+        const sp = p.price || p.sellingPrice || 0;
         const exps = ((p as any).expenses || []).reduce((s: number, e: any) => s + (e.amount || 0), 0);
         cost += (qty * bp) + exps;
+        expectedSales += (qty * sp);
       }
     });
 
-    const available = cost - salesTotalAllTime;
-
-    return { totalCostOfGoods: cost, totalExpectedSales: available };
-  }, [filteredProducts, transactions]);
+    return { totalCostOfGoods: cost, totalExpectedSales: expectedSales };
+  }, [filteredProducts]);
 
   const [hasManyCategories, setHasManyCategories] = useState(false);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
@@ -161,6 +160,64 @@ export function Inventory() {
 
   const handleRemoveExpense = (index: number) => {
     setExpenses(expenses.filter((_, i) => i !== index));
+  };
+
+  const generateAutoSku = () => {
+    // Generate a unique 13-digit barcode
+    let sku = '';
+    for (let i = 0; i < 13; i++) {
+      if (i === 0) {
+        sku += Math.floor(Math.random() * 9) + 1; // 1-9 to avoid leading zero
+      } else {
+        sku += Math.floor(Math.random() * 10); // 0-9
+      }
+    }
+    setNewProduct({...newProduct, barcode: sku});
+  };
+
+  const handleDownloadBarcodePDF = async () => {
+    if (!newProduct.barcode) {
+      alert("Please generate or enter a Barcode first.");
+      return;
+    }
+    await downloadBarcodePDF(
+      newProduct.barcode, 
+      newProduct.name || 'Unknown Product', 
+      currentBusiness?.name || 'My Business', 
+      currentBusiness?.location || '', 
+      currentBusiness?.phone || '',
+      currentBusiness?.logo
+    );
+  };
+
+  const handleDownloadBarcodeWord = async () => {
+    if (!newProduct.barcode) {
+      alert("Please generate or enter a Barcode first.");
+      return;
+    }
+    await downloadBarcodeWordDoc(
+      newProduct.barcode, 
+      newProduct.name || 'Unknown Product', 
+      currentBusiness?.name || 'My Business', 
+      currentBusiness?.location || '', 
+      currentBusiness?.phone || '',
+      currentBusiness?.logo
+    );
+  };
+
+  const handlePrintBarcode = async () => {
+    if (!newProduct.barcode) {
+      alert("Please generate or enter a Barcode first.");
+      return;
+    }
+    await printBarcodeLabel(
+      newProduct.barcode, 
+      newProduct.name || 'Unknown Product', 
+      currentBusiness?.name || 'My Business', 
+      currentBusiness?.location || '', 
+      currentBusiness?.phone || '',
+      currentBusiness?.logo
+    );
   };
 
   const qty = newProduct.stock || 0;
@@ -480,10 +537,61 @@ export function Inventory() {
               <input 
                 type="text" 
                 required
+                autoFocus={true}
                 placeholder="e.g. Ggg"
                 className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-950 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 dark:text-white"
                 value={newProduct.name || ''}
                 onChange={e => setNewProduct({...newProduct, name: e.target.value})}
+              />
+            </div>
+
+            {/* Barcode / SKU field */}
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">BAR CODE</label>
+                <div className="flex gap-2">
+                  <button 
+                    type="button" 
+                    onClick={generateAutoSku}
+                    className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 transition-colors"
+                  >
+                    Auto Generate
+                  </button>
+                  {newProduct.barcode && (
+                    <>
+                      <button 
+                        type="button" 
+                        onClick={handlePrintBarcode}
+                        className="text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-gray-900 transition-colors mr-1"
+                      >
+                        Print Label
+                      </button>
+                      <button 
+                        type="button" 
+                        onClick={handleDownloadBarcodeWord}
+                        className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 transition-colors flex items-center gap-1"
+                      >
+                        <FileType2 className="w-3 h-3" />
+                        DOC
+                      </button>
+                      <button 
+                        type="button" 
+                        onClick={handleDownloadBarcodePDF}
+                        className="text-xs font-bold text-red-600 dark:text-red-400 hover:text-red-700 transition-colors flex items-center gap-1"
+                      >
+                        <FileText className="w-3 h-3" />
+                        PDF
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+              <input 
+                type="text" 
+                placeholder="Scanner input or auto-generate"
+                className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-950 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 dark:text-white font-mono"
+                value={newProduct.barcode || ''}
+                onChange={e => setNewProduct({...newProduct, barcode: e.target.value})}
               />
             </div>
 
@@ -768,6 +876,7 @@ export function Inventory() {
                   <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">DUE DATE</label>
                   <input 
                     type="date" 
+                    min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]}
                     className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-950 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 dark:text-white"
                     value={dueDate}
                     onChange={e => setDueDate(e.target.value)}
@@ -804,7 +913,8 @@ export function Inventory() {
                       <div>
                         <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">SUPPLIER PHONE</label>
                         <input 
-                          type="text" 
+                          type="tel" 
+                          inputMode="numeric"
                           placeholder="e.g. 0785..."
                           className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-950 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 dark:text-white"
                           value={supplierPhone}
@@ -831,7 +941,7 @@ export function Inventory() {
             )}
 
             <div>
-              <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">EXPIRY DATE (OPTIONAL)</label>
+              <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">PRODUCT EXPIRY DATE (OPTIONAL)</label>
               <input 
                 type="date" 
                 min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]}
@@ -919,8 +1029,13 @@ export function Inventory() {
           {filteredProducts.slice(0, limit).map(p => (
             <div key={p.id} className="bg-white dark:bg-gray-900 rounded-[1.25rem] p-5 shadow-sm border border-gray-100 dark:border-gray-800 flex flex-col transition-all hover:shadow-md">
               <div className="flex justify-between items-start mb-1">
-                <div className="flex gap-3 items-center">
-                  <h3 className="font-bold text-[17px] text-gray-900 dark:text-white">{p.name}</h3>
+                <div className="flex gap-3 items-center flex-wrap">
+                  <h3 className="font-bold text-[17px] text-gray-900 dark:text-white mb-1">{p.name}</h3>
+                  {p.barcode && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide bg-gray-100 text-gray-600 border border-gray-200">
+                      Barcode: {p.barcode}
+                    </span>
+                  )}
                   {p.paymentMethod === 'credit' && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide bg-blue-50 text-blue-600 border border-blue-100">Credit</span>
                   )}

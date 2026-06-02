@@ -103,6 +103,10 @@ export interface Customer {
   name: string;
   phone?: string;
   email?: string;
+  location?: string;
+  whatsappNumber?: string;
+  productTaken?: string;
+  frequency?: 'daily' | 'weekly' | 'monthly';
   createdAt: string;
 }
 
@@ -152,14 +156,17 @@ export interface Attendance {
   totalSales: number;
 }
 
-export interface AuditLog {
+export interface DiscrepancyLog {
   id: string;
-  userId: string;
   businessId: string;
-  actionType: string;
-  description: string;
+  userId: string;
+  userName: string;
+  action: string;
+  expectedAmount: number;
+  typedAmount: number;
+  difference: number;
+  reason: string;
   timestamp: string;
-  entityId?: string;
 }
 
 export interface Reminder {

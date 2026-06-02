@@ -12,7 +12,7 @@ interface EmployeeLoginModalProps {
 }
 
 export function EmployeeLoginModal({ user, business, onCancel, onConfirm }: EmployeeLoginModalProps) {
-  const { logAction } = useAppStore();
+  const { logDiscrepancy } = useAppStore();
   
   const expectedAmount = business.lastDrawerAmount || 0;
   const [declaredSales, setDeclaredSales] = useState<string>('');
@@ -40,13 +40,18 @@ export function EmployeeLoginModal({ user, business, onCancel, onConfirm }: Empl
   const handleConfirm = () => {
     if (!canSubmit) return;
     
-    const logs = [];
-    logs.push(`Shift Start for ${user.name}.`);
-    logs.push(`Expected Drawer Amount (from last logout): UGX ${expectedAmount.toLocaleString()}.`);
-    logs.push(`Declared Amount: UGX ${declaredSalesNum.toLocaleString()}.`);
-    if (isNoteRequired) logs.push(`Discrepancy Note: "${note}"`);
-
-    logAction('SHIFT_START', 'shift', user.id, logs.join(' '));
+    if (isNoteRequired) {
+      logDiscrepancy(
+        user.id,
+        user.name,
+        'Login',
+        expectedAmount,
+        declaredSalesNum,
+        Math.abs(diff),
+        note
+      );
+    }
+    
     onConfirm();
   };
 
