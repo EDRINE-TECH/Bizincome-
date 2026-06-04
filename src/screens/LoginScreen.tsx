@@ -23,6 +23,11 @@ export function LoginScreen() {
   const [copied, setCopied] = useState(false);
   const [existingActivationCode, setExistingActivationCode] = useState('');
   const [existingActivationError, setExistingActivationError] = useState('');
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [showLinkEmployee, setShowLinkEmployee] = useState(false);
+  const [employeeBusinessId, setEmployeeBusinessId] = useState('');
+  const [linkingError, setLinkingError] = useState('');
+  const [isLinking, setIsLinking] = useState(false);
 
   const [businessForm, setBusinessForm] = useState(() => {
     const saved = localStorage.getItem('newBusinessFormDraft');
@@ -38,7 +43,7 @@ export function LoginScreen() {
     localStorage.setItem('newBusinessFormDraft', JSON.stringify(businessForm));
   }, [businessForm]);
 
-  const [pendingActivation, setPendingActivation] = useState<{ bId: string, payload: any, newBizId: string } | null>(null);
+  const [pendingActivation, setPendingActivation] = useState<{ bId: string, payload: any, newBizId: string, expTimestamp: number } | null>(null);
   
   const handleActivateApp = () => {
     if (!businessForm.ownerName.trim()) {
@@ -61,54 +66,60 @@ export function LoginScreen() {
       }
 
       // 1. Calculate Expiry
-      const duration = payload.t as string;
-      const ts = payload.ts as number;
-      const now = new Date(ts);
-      if (duration.startsWith('Daily')) {
-        const parts = duration.split(' ');
-        if (parts.length >= 3) {
-          const time = parts[1];
-          const amPm = parts[2];
-          const [hoursStr, minutesStr] = time.split(':');
-          let hours = parseInt(hoursStr, 10);
-          if (amPm === 'PM' && hours !== 12) hours += 12;
-          if (amPm === 'AM' && hours === 12) hours = 0;
-          now.setDate(now.getDate() + 1);
-          now.setHours(hours, parseInt(minutesStr, 10), 0, 0);
-        } else {
-          now.setDate(now.getDate() + 1);
+      let expTimestamp = payload.exp;
+      
+      if (!expTimestamp) {
+        // Fallback for older codes without .exp
+        const duration = payload.t as string;
+        const ts = payload.ts as number;
+        const now = new Date(ts);
+        if (duration.startsWith('Daily')) {
+          const parts = duration.split(' ');
+          if (parts.length >= 3) {
+            const time = parts[1];
+            const amPm = parts[2];
+            const [hoursStr, minutesStr] = time.split(':');
+            let hours = parseInt(hoursStr, 10);
+            if (amPm === 'PM' && hours !== 12) hours += 12;
+            if (amPm === 'AM' && hours === 12) hours = 0;
+            now.setDate(now.getDate() + 1);
+            now.setHours(hours, parseInt(minutesStr, 10), 0, 0);
+          } else {
+            now.setDate(now.getDate() + 1);
+          }
+        } else if (duration.startsWith('Custom:')) {
+          const toPartMatch = duration.match(/to\s+(\d{4}-\d{2}-\d{2})\s+(\d+):(\d+)\s+(AM|PM)/i);
+          if (toPartMatch) {
+            const dateStr = toPartMatch[1];
+            let hrs = parseInt(toPartMatch[2], 10);
+            const mins = parseInt(toPartMatch[3], 10);
+            const ampm = toPartMatch[4].toUpperCase();
+            if (ampm === 'PM' && hrs !== 12) hrs += 12;
+            if (ampm === 'AM' && hrs === 12) hrs = 0;
+            const dt = new Date(`${dateStr}T00:00:00`);
+            dt.setHours(hrs, mins, 0, 0);
+            now.setTime(dt.getTime());
+          }
+        } else if (duration === '1 Month') now.setMonth(now.getMonth() + 1);
+        else if (duration === '3 Months') now.setMonth(now.getMonth() + 3);
+        else if (duration === '6 Months') now.setMonth(now.getMonth() + 6);
+        else if (duration === '1 Year') now.setFullYear(now.getFullYear() + 1);
+        else if (duration === 'Lifetime') now.setFullYear(now.getFullYear() + 100);
+        else {
+          alert("Invalid duration format.");
+          return;
         }
-      } else if (duration.startsWith('Custom:')) {
-        const toPartMatch = duration.match(/to\s+(\d{4}-\d{2}-\d{2})\s+(\d+):(\d+)\s+(AM|PM)/i);
-        if (toPartMatch) {
-          const dateStr = toPartMatch[1];
-          let hrs = parseInt(toPartMatch[2], 10);
-          const mins = parseInt(toPartMatch[3], 10);
-          const ampm = toPartMatch[4].toUpperCase();
-          if (ampm === 'PM' && hrs !== 12) hrs += 12;
-          if (ampm === 'AM' && hrs === 12) hrs = 0;
-          const dt = new Date(`${dateStr}T00:00:00`);
-          dt.setHours(hrs, mins, 0, 0);
-          now.setTime(dt.getTime());
-        }
-      } else if (duration === '1 Month') now.setMonth(now.getMonth() + 1);
-      else if (duration === '3 Months') now.setMonth(now.getMonth() + 3);
-      else if (duration === '6 Months') now.setMonth(now.getMonth() + 6);
-      else if (duration === '1 Year') now.setFullYear(now.getFullYear() + 1);
-      else if (duration === 'Lifetime') now.setFullYear(now.getFullYear() + 100);
-      else {
-        alert("Invalid duration format.");
-        return;
+        expTimestamp = now.getTime();
       }
 
-      if (now.getTime() < Date.now()) {
+      if (expTimestamp < Date.now()) {
         alert("This activation code has already expired.");
         return;
       }
 
       // Hide the form, and set pending activation to show PIN setup
       setShowNewBusiness(false);
-      setPendingActivation({ bId, payload, newBizId: bId });
+      setPendingActivation({ bId, payload, newBizId: bId, expTimestamp });
     } catch(e) {
       alert("Invalid activation code format.");
     }
@@ -202,7 +213,7 @@ export function LoginScreen() {
                     
                     if (newPin.length === 4) {
                       // Finalize Activation
-                      const { bId, payload } = pendingActivation;
+                      const { bId, payload, expTimestamp } = pendingActivation;
                       
                       const newOwnerId = `OWN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
                       
@@ -231,7 +242,7 @@ export function LoginScreen() {
 
                         updateSettings({
                           activationCode: businessForm.activationCode.trim(),
-                          activationExpiresAt: payload.exp || payload.ts + (30*24*60*60*1000)
+                          activationExpiresAt: expTimestamp
                         });
 
                         setBusinessForm({ name: '', location: '', district: '', phone: '', ownerName: '', activationCode: '' });
@@ -263,7 +274,7 @@ export function LoginScreen() {
                     
                     if (newPin.length === 4) {
                       // Finalize Activation
-                      const { bId, payload } = pendingActivation;
+                      const { bId, payload, expTimestamp } = pendingActivation;
                       
                       const newOwnerId = `OWN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
                       
@@ -292,7 +303,7 @@ export function LoginScreen() {
 
                         updateSettings({
                           activationCode: businessForm.activationCode.trim(),
-                          activationExpiresAt: payload.exp || payload.ts + (30*24*60*60*1000)
+                          activationExpiresAt: expTimestamp
                         });
 
                         setBusinessForm({ name: '', location: '', district: '', phone: '', ownerName: '', activationCode: '' });
@@ -473,40 +484,86 @@ export function LoginScreen() {
               Who is signing in?
             </h1>
             <div className="grid grid-cols-2 gap-4 mb-10">
-              {users.map((u) => (
-                <button
-                  key={u.id}
-                  onClick={() => setSelectedUserId(u.id)}
-                  className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:border-blue-500 hover:shadow-md transition-all flex flex-col items-center gap-3"
-                >
-                  <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center">
-                    <UserCircle2 size={32} />
-                  </div>
-                  <div className="text-center">
-                    <p className="font-bold text-gray-900">{u.name}</p>
-                    <p className="text-xs text-gray-500 capitalize">{u.role}</p>
-                    {u.businessIds && u.businessIds.length > 0 && (
-                      <p className="text-[10px] text-gray-400 mt-1 max-w-[120px] truncate">
-                        {businesses.find(b => b.id === u.businessIds[0])?.name || 'Unknown Business'}
-                      </p>
-                    )}
-                  </div>
-                </button>
+              {Array.from(new Map(users.map(u => [u.id, u])).values()).map((u) => (
+                <div key={u.id} className="relative group">
+                  <button
+                    onClick={() => setSelectedUserId(u.id)}
+                    className="w-full bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:border-blue-500 hover:shadow-md transition-all flex flex-col items-center gap-3"
+                  >
+                    <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center">
+                      <UserCircle2 size={32} />
+                    </div>
+                    <div className="text-center">
+                      <p className="font-bold text-gray-900">{u.name}</p>
+                      <p className="text-xs text-gray-500 capitalize">{u.role}</p>
+                      {u.businessIds && u.businessIds.length > 0 && (
+                        <p className="text-[10px] text-gray-400 mt-1 max-w-[120px] truncate">
+                          {businesses.find(b => b.id === u.businessIds[0])?.name || 'Unknown Business'}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (window.confirm(`Are you sure you want to remove ${u.name} from this device?`)) {
+                        useAppStore.setState(state => ({
+                          users: state.users.filter(x => x.id !== u.id)
+                        }));
+                      }
+                    }}
+                    className="absolute -top-2 -right-2 bg-white text-gray-400 hover:text-red-500 rounded-full p-1.5 shadow-sm border border-gray-100 opacity-0 group-hover:opacity-100 transition-opacity"
+                    title="Remove Account"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
               ))}
             </div>
             
             <div className="text-center pb-8">
               <button 
-                onClick={() => {
-                  if (window.confirm("Are you sure you want to completely wipe all test businesses and app data and start fresh? This cannot be undone.")) {
-                    resetData();
-                  }
-                }} 
+                onClick={() => setShowResetConfirm(true)} 
                 className="text-red-400 hover:text-red-600 text-sm font-bold transition-colors underline"
               >
                 Reset All App Data
               </button>
             </div>
+            
+            {showResetConfirm && (
+              <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+                <div className="bg-white rounded-[2rem] w-full max-w-sm p-6 shadow-xl animate-in fade-in zoom-in-95">
+                  <h2 className="text-xl font-bold text-gray-900 mb-2">Reset All Data?</h2>
+                  <p className="text-gray-500 mb-6">Are you sure you want to completely wipe all accounts, businesses, and app data and start fresh? This cannot be undone.</p>
+                  <div className="flex gap-3">
+                    <button 
+                      onClick={() => setShowResetConfirm(false)}
+                      className="flex-1 px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button 
+                      onClick={() => {
+                        try {
+                          localStorage.clear();
+                          sessionStorage.clear();
+                          resetData();
+                          if (useAppStore.persist && typeof useAppStore.persist.clearStorage === 'function') {
+                            useAppStore.persist.clearStorage();
+                          }
+                        } catch (e) {
+                          console.error(e);
+                        }
+                        window.location.href = '/';
+                      }}
+                      className="flex-1 px-4 py-3 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl transition-colors"
+                    >
+                      Yes, Reset
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <div className="text-center mb-10 bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
@@ -533,6 +590,13 @@ export function LoginScreen() {
               <Building2 size={20} />
               Activate existing business
             </button>
+            <button
+              onClick={() => setShowLinkEmployee(true)}
+              className="mt-4 bg-white hover:bg-gray-50 border-2 border-green-600 text-green-600 font-bold py-4 px-8 rounded-xl active:scale-[0.98] transition-all flex items-center justify-center mx-auto gap-2 w-full"
+            >
+              <UserCircle2 size={20} />
+              Link Employee Device (Business ID)
+            </button>
           </div>
         )}
 
@@ -553,10 +617,90 @@ export function LoginScreen() {
                 <Building2 size={12} />
                 New Business
               </button>
+              <button
+                onClick={() => setShowLinkEmployee(true)}
+                className="text-xs font-bold text-gray-400 hover:text-green-500 transition-colors uppercase tracking-widest flex items-center gap-1"
+              >
+                <UserCircle2 size={12} />
+                Link Employee Device
+              </button>
             </>
           )}
         </div>
       </div>
+
+      {showLinkEmployee && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-[2rem] w-full max-w-md p-8 shadow-xl animate-in fade-in zoom-in-95">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-gray-900">Link Employee Device</h2>
+              <button 
+                onClick={() => {
+                  setShowLinkEmployee(false);
+                  setEmployeeBusinessId('');
+                  setLinkingError('');
+                }}
+                className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            
+            <p className="text-gray-500 mb-6 text-sm">
+              Paste the <span className="font-bold text-gray-700">Business ID</span> shared by your administrator to sync this device with the business.
+            </p>
+
+            <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">PASTE BUSINESS ID HERE</label>
+            <input 
+              type="text" 
+              className="w-full bg-blue-50/30 border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-bold tracking-widest text-[#1F66FF] mb-2" 
+              value={employeeBusinessId} 
+              onChange={e => {
+                setEmployeeBusinessId(e.target.value);
+                setLinkingError('');
+              }}
+              placeholder="e.g. fd23-8cba-..."
+            />
+            {linkingError && (
+              <p className="text-red-500 text-xs font-bold mb-4">{linkingError}</p>
+            )}
+
+            <button
+              onClick={async () => {
+                if (!employeeBusinessId.trim()) {
+                  setLinkingError('Please paste a Business ID first.');
+                  return;
+                }
+                setIsLinking(true);
+                setLinkingError('');
+                try {
+                  const result = await joinBusiness(employeeBusinessId.trim());
+                  if (result.success) {
+                     alert("Device successfully linked! You can now select your employee account.");
+                     setShowLinkEmployee(false);
+                     setEmployeeBusinessId('');
+                  } else {
+                     setLinkingError(result.error || "Failed to join this business.");
+                  }
+                } catch(e) {
+                  setLinkingError("Error syncing business data.");
+                } finally {
+                  setIsLinking(false);
+                }
+              }}
+              disabled={isLinking}
+              className="w-full mt-4 bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-green-500/20 active:scale-[0.98] transition-all disabled:opacity-70 flex justify-center items-center"
+            >
+              {isLinking ? (
+                <span className="flex items-center gap-2">
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
+                  Syncing...
+                </span>
+              ) : 'Sync & Link Device'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {showJoinBusiness && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
@@ -644,9 +788,49 @@ export function LoginScreen() {
                            
                            useAppStore.getState().setCurrentBusiness(existingBiz.id);
                            
+                           let expTimestamp = payload.exp;
+                           if (!expTimestamp) {
+                             const duration = payload.t as string;
+                             const ts = payload.ts as number;
+                             const now = new Date(ts);
+                             if (duration.startsWith('Daily')) {
+                               const parts = duration.split(' ');
+                               if (parts.length >= 3) {
+                                 const time = parts[1];
+                                 const amPm = parts[2];
+                                 const [hoursStr, minutesStr] = time.split(':');
+                                 let hours = parseInt(hoursStr, 10);
+                                 if (amPm === 'PM' && hours !== 12) hours += 12;
+                                 if (amPm === 'AM' && hours === 12) hours = 0;
+                                 now.setDate(now.getDate() + 1);
+                                 now.setHours(hours, parseInt(minutesStr, 10), 0, 0);
+                               } else {
+                                 now.setDate(now.getDate() + 1);
+                               }
+                             } else if (duration.startsWith('Custom:')) {
+                               const toPartMatch = duration.match(/to\s+(\d{4}-\d{2}-\d{2})\s+(\d+):(\d+)\s+(AM|PM)/i);
+                               if (toPartMatch) {
+                                 const dateStr = toPartMatch[1];
+                                 let hrs = parseInt(toPartMatch[2], 10);
+                                 const mins = parseInt(toPartMatch[3], 10);
+                                 const ampm = toPartMatch[4].toUpperCase();
+                                 if (ampm === 'PM' && hrs !== 12) hrs += 12;
+                                 if (ampm === 'AM' && hrs === 12) hrs = 0;
+                                 const dt = new Date(`${dateStr}T00:00:00`);
+                                 dt.setHours(hrs, mins, 0, 0);
+                                 now.setTime(dt.getTime());
+                               }
+                             } else if (duration === '1 Month') now.setMonth(now.getMonth() + 1);
+                             else if (duration === '3 Months') now.setMonth(now.getMonth() + 3);
+                             else if (duration === '6 Months') now.setMonth(now.getMonth() + 6);
+                             else if (duration === '1 Year') now.setFullYear(now.getFullYear() + 1);
+                             else if (duration === 'Lifetime') now.setFullYear(now.getFullYear() + 100);
+                             expTimestamp = now.getTime();
+                           }
+
                            updateSettings({
                              activationCode: existingActivationCode.trim(),
-                             activationExpiresAt: payload.exp || payload.ts + (30*24*60*60*1000)
+                             activationExpiresAt: expTimestamp
                            });
                            
                            alert('Business activated successfully!');

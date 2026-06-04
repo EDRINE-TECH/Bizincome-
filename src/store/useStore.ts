@@ -125,7 +125,7 @@ interface AppState {
   importData: (data: any) => void;
   syncToCloud: () => Promise<boolean>;
   pullFromCloud: () => Promise<boolean>;
-  joinBusiness: (businessId: string) => Promise<boolean>;
+  joinBusiness: (businessId: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 export const useAppStore = create<AppState>()(
@@ -802,6 +802,7 @@ export const useAppStore = create<AppState>()(
           suppliers: [],
           customers: [],
           summaries: [],
+          settings: { theme: 'light', currency: 'UGX' },
         });
       },
 
@@ -842,6 +843,11 @@ export const useAppStore = create<AppState>()(
       },
       joinBusiness: async (businessId: string) => {
         try {
+          // Allow local testing: if the business is already in local state, we can simulate linking
+          if (get().businesses.some(b => b.id === businessId)) {
+            return { success: true };
+          }
+
           const pulledData = await pullAllFromSupabase([businessId], '');
           if (pulledData && pulledData.businesses && pulledData.businesses.length > 0) {
             set(prev => {
@@ -868,12 +874,17 @@ export const useAppStore = create<AppState>()(
             if (!get().currentBusiness) {
               get().setCurrentBusiness(businessId);
             }
-            return true;
+            return { success: true };
+          } else if (pulledData && pulledData.businesses && pulledData.businesses.length === 0) {
+            return { success: false, error: "Business ID not found in database. Double check the ID was entered correctly." };
+          } else if (pulledData === null) {
+            return { success: false, error: "Database connection failed. Check your Supabase environment setup." };
           }
-        } catch (e) {
+        } catch (e: any) {
           console.error("Failed to join business from cloud:", e);
+          return { success: false, error: e.message || "Network error occurred." };
         }
-        return false;
+        return { success: false, error: "Unknown error occurred." };
       }
     }),
     { name: 'bizincome-storage' }

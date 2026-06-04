@@ -49,47 +49,44 @@ export function AdminGenerator() {
     
     if (duration === 'Daily') {
       let [h, m] = dailyTime.split(':');
-      let hours = parseInt(h, 10) || 0;
+      let th24 = parseInt(h, 10) || 0;
       m = m || '00';
       
-      // Since it's a native time picker it might be 24h, but we override with ampmLabel
-      if (hours > 12) hours -= 12;
+      let ampm = th24 >= 12 ? 'PM' : 'AM';
+      let hours = th24 % 12;
       if (hours === 0) hours = 12;
       
-      finalDuration = `Daily ${hours}:${m} ${dailyAmPm}`;
-      finalExpiryText = `Daily by ${hours}:${m} ${dailyAmPm}`;
+      finalDuration = `Daily ${hours}:${m} ${ampm}`;
+      finalExpiryText = `Daily by ${hours}:${m} ${ampm}`;
 
       // Expire tomorrow at specified time
       now.setDate(now.getDate() + 1);
-      let expHours = parseInt(h, 10) || 0;
-      if (dailyAmPm === 'PM' && expHours < 12) expHours += 12;
-      if (dailyAmPm === 'AM' && expHours === 12) expHours = 0;
-      now.setHours(expHours, parseInt(m, 10) || 0, 0, 0);
+      now.setHours(th24, parseInt(m, 10) || 0, 0, 0);
       expTimestamp = now.getTime();
     } else if (duration === 'Custom Date') {
       let [fh, fm] = (customFromTime || '12:00').split(':');
-      let fHours = parseInt(fh, 10) || 0;
+      let fth24 = parseInt(fh, 10) || 0;
       fm = fm || '00';
-      if (fHours > 12) fHours -= 12;
+      let fAmpm = fth24 >= 12 ? 'PM' : 'AM';
+      let fHours = fth24 % 12;
       if (fHours === 0) fHours = 12;
 
       let [th, tm] = (customToTime || '12:00').split(':');
-      let tHours = parseInt(th, 10) || 0;
+      let tth24 = parseInt(th, 10) || 0;
       tm = tm || '00';
-      if (tHours > 12) tHours -= 12;
+      let tAmpm = tth24 >= 12 ? 'PM' : 'AM';
+      let tHours = tth24 % 12;
       if (tHours === 0) tHours = 12;
 
-      finalDuration = `Custom: ${customFromDate} ${fHours}:${fm} ${customFromAmPm} to ${customToDate} ${tHours}:${tm} ${customToAmPm}`;
-      finalExpiryText = `${customToDate} ${tHours}:${tm} ${customToAmPm}`;
+      finalDuration = `Custom: ${customFromDate} ${fHours}:${fm} ${fAmpm} to ${customToDate} ${tHours}:${tm} ${tAmpm}`;
+      finalExpiryText = `${customToDate} ${tHours}:${tm} ${tAmpm}`;
 
       if (customToDate) {
-        const d = new Date(customToDate);
-        if (!isNaN(d.getTime())) {
-          let expHours = parseInt(th, 10) || 0;
-          if (customToAmPm === 'PM' && expHours < 12) expHours += 12;
-          if (customToAmPm === 'AM' && expHours === 12) expHours = 0;
-          d.setHours(expHours, parseInt(tm, 10) || 0, 0, 0);
-          expTimestamp = d.getTime();
+        const [y, m, d] = customToDate.split('-');
+        if (y && m && d) {
+          const dateObj = new Date(parseInt(y), parseInt(m)-1, parseInt(d));
+          dateObj.setHours(tth24, parseInt(tm, 10) || 0, 0, 0);
+          expTimestamp = dateObj.getTime();
         }
       }
     } else {
@@ -132,9 +129,10 @@ export function AdminGenerator() {
 
   useEffect(() => {
     const fetchBusiness = async () => {
-      if (existingBusinessCodeInput) {
+      const trimmedExistingInput = existingBusinessCodeInput.trim();
+      if (trimmedExistingInput) {
         // Try local store for existing business
-        const biz = useAppStore.getState().businesses.find(b => b.id.toUpperCase() === existingBusinessCodeInput.toUpperCase());
+        const biz = useAppStore.getState().businesses.find(b => b.id.toUpperCase() === trimmedExistingInput.toUpperCase());
         if (biz) {
           setShopName(biz.name || '');
           setLocation(biz.location || '');
@@ -149,7 +147,7 @@ export function AdminGenerator() {
             const { data, error } = await supabase
               .from('businesses')
               .select('*')
-              .ilike('id', existingBusinessCodeInput)
+              .ilike('id', trimmedExistingInput)
               .single();
               
             if (data && !error) {
@@ -180,17 +178,19 @@ export function AdminGenerator() {
   }, [existingBusinessCodeInput, newBusinessCodeInput]);
 
   useEffect(() => {
-    if (currentBusiness) {
-      setShopName(currentBusiness.name || '');
-      setLocation(currentBusiness.location || '');
-      setDistrict(currentBusiness.district || '');
-    } else {
-      // Fallback if no business is selected yet
-      const firstBiz = useAppStore.getState().businesses[0];
-      if (firstBiz) {
-        setShopName(firstBiz.name || '');
-        setLocation(firstBiz.location || '');
-        setDistrict(firstBiz.district || '');
+    if (!existingBusinessCodeInput && !newBusinessCodeInput) {
+      if (currentBusiness) {
+        setShopName(currentBusiness.name || '');
+        setLocation(currentBusiness.location || '');
+        setDistrict(currentBusiness.district || '');
+      } else {
+        // Fallback if no business is selected yet
+        const firstBiz = useAppStore.getState().businesses[0];
+        if (firstBiz) {
+          setShopName(firstBiz.name || '');
+          setLocation(firstBiz.location || '');
+          setDistrict(firstBiz.district || '');
+        }
       }
     }
   }, [currentBusiness]);

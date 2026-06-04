@@ -321,7 +321,12 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
       .select('*')
       .in('id', validBusinessIds);
 
-    if (!bErr && bData) {
+    if (bErr) {
+      console.error("Supabase fetch businesses error:", bErr);
+      throw new Error(bErr.message || "Failed to fetch business data");
+    }
+
+    if (bData) {
       result.businesses = bData.map(r => fromDbRecord('businesses', r));
     }
 
@@ -385,9 +390,9 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
     }
 
     return result;
-  } catch (err) {
+  } catch (err: any) {
     console.error("Failed to complete Supabase data pull:", err);
-    return null;
+    throw err;
   }
 }
 

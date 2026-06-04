@@ -72,6 +72,19 @@ export function BusinessManagement() {
               <Building2 size={14} className="mr-1.5" />
               {business.location || 'No location set'}
             </p>
+            <div className="mb-4 bg-gray-50 dark:bg-gray-800 p-2 rounded-lg flex items-center justify-between">
+               <span className="text-xs font-mono text-gray-500 truncate mr-2">{business.id}</span>
+               <button 
+                 onClick={(e) => {
+                   e.stopPropagation();
+                   navigator.clipboard.writeText(business.id);
+                   alert("Business ID copied to clipboard!");
+                 }}
+                 className="text-xs bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 px-2 py-1 rounded text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-50"
+               >
+                 Copy ID
+               </button>
+            </div>
             <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-50 dark:border-gray-800/50">
               <span className="text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-md">{business.type}</span>
               <button className="text-blue-600 dark:text-blue-400 text-sm font-semibold flex items-center hover:text-blue-700 transition-colors">
