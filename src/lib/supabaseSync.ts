@@ -277,7 +277,15 @@ export async function liveSyncSettingsUpsert(businessId: string, settings: any):
  * Uploads a business logo to the public Supabase bucket "logos"
  */
 export async function uploadBusinessLogo(businessId: string, file: File): Promise<string | null> {
-  if (!isSupabaseConfigured()) return null;
+  const fileToDataUrl = (f: File): Promise<string> => new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.readAsDataURL(f);
+  });
+
+  if (!isSupabaseConfigured()) {
+    return fileToDataUrl(file);
+  }
 
   try {
     const fileExt = file.name.split('.').pop();
@@ -290,16 +298,16 @@ export async function uploadBusinessLogo(businessId: string, file: File): Promis
       .upload(filePath, file, { upsert: true });
 
     if (uploadError) {
-      console.error('Supabase Logo Upload Error:', uploadError);
-      return null;
+      console.warn('Supabase Logo Upload failed (bucket might be missing). Falling back to Base64.', uploadError);
+      return await fileToDataUrl(file);
     }
 
     // Get public URL
     const { data } = supabase.storage.from('logos').getPublicUrl(filePath);
-    return data?.publicUrl || null;
+    return data?.publicUrl || await fileToDataUrl(file);
   } catch (err) {
     console.error('Unexpected Supabase Logo Upload Error:', err);
-    return null;
+    return await fileToDataUrl(file);
   }
 }
 

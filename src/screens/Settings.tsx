@@ -438,48 +438,28 @@ export function Settings() {
 
       <MenuItem isExpanded={expandedSection === "security"} onToggle={toggleSection} id="security" icon={Lock} title="Security">
         <div className="space-y-4 pt-3">
-          <div>
-            <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Current PIN</label>
-            <div className="flex items-center gap-3">
-              <p className="font-mono text-base font-bold text-gray-900 dark:text-white">
-                {isPinVisible ? (currentUser?.pin || "****") : "****"}
-              </p>
-              <button 
-                onClick={() => setIsPinVisible(!isPinVisible)}
-                className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
-                title={isPinVisible ? "Hide PIN" : "Show PIN"}
-              >
-                {isPinVisible ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
-          </div>
-          
           {!isChangingPin ? (
             <button 
               onClick={() => setIsChangingPin(true)}
               className="text-sm text-blue-600 dark:text-blue-400 font-bold hover:underline"
             >
-              Change PIN
+              Change Password
             </button>
           ) : (
             <div className="space-y-3 pt-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">New PIN</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">New Password</label>
               <input 
-                type="text" 
-                maxLength={4}
+                type="password" 
                 value={newPin}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, '');
-                  setNewPin(val);
-                }}
-                placeholder="Enter new 4-digit PIN"
+                onChange={(e) => setNewPin(e.target.value)}
+                placeholder="Enter new password"
                 className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3 text-[15px] text-gray-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all font-mono"
               />
               <div className="flex gap-2">
                 <button 
                   onClick={() => {
-                    if (newPin.length !== 4) {
-                      alert('PIN must be exactly 4 digits');
+                    if (newPin.trim() === '') {
+                      alert('Password cannot be empty');
                       return;
                     }
                     if (currentUser) {
@@ -491,7 +471,7 @@ export function Settings() {
                   disabled={!newPin}
                   className="px-4 py-2 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 disabled:opacity-50 transition-colors"
                 >
-                  Save New PIN
+                  Save New Password
                 </button>
                 <button 
                   onClick={() => {
@@ -510,19 +490,6 @@ export function Settings() {
 
       <MenuItem isExpanded={expandedSection === "organization"} onToggle={toggleSection} id="organization" icon={Users} title="Organization">
         <div className="pt-3 -mx-5 -mb-5 px-5 bg-[#f9fafb] dark:bg-gray-800/30 pb-5 rounded-b-[1.25rem] divide-y divide-gray-100 dark:divide-gray-800">
-           <div onClick={() => navigate('/users')} className="py-4 flex justify-between items-center bg-transparent cursor-pointer">
-             <div className="flex items-center gap-4">
-                <div className="w-[42px] h-[42px] rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-                  <Users size={20} strokeWidth={2} />
-                </div>
-                <div>
-                   <div className="font-[500] text-gray-900 dark:text-white text-[16px]">Team Members</div>
-                   <div className="text-[13px] text-gray-500">Manage users and roles</div>
-                </div>
-             </div>
-             <ChevronRight size={18} className="text-gray-300 dark:text-gray-600" />
-           </div>
-
            <div onClick={() => navigate('/attendance')} className="py-4 flex justify-between items-center bg-transparent cursor-pointer">
              <div className="flex items-center gap-4">
                 <div className="w-[42px] h-[42px] rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">

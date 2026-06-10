@@ -1,1008 +1,926 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useAppStore } from "../store/useStore";
-import { PinLock } from "./PinLock";
-import { UserCircle2, Shield, ArrowLeft, Eye, EyeOff, Building2, X } from "lucide-react";
+import { Building2, Mail, Lock, LogIn, UserPlus, EyeOff, Eye, ShieldAlert, Key, Check, Copy, Phone, MapPin, Map } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { EmployeeLoginModal } from "../components/EmployeeLoginModal";
-import { ActivationScreen } from "./ActivationScreen";
-import { ChangeMasterPinModal } from "../components/ChangeMasterPinModal";
-import { verifyPin } from "../lib/auth";
+import { hashPin } from "../lib/auth";
+import { supabase } from "../lib/supabase";
 
 export function LoginScreen() {
-  const { users, businesses, login, verifyAdminPin, updateSettings, addBusiness, addUser, resetData, joinBusiness } =
-    useAppStore();
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
-  const [verifiedUserPin, setVerifiedUserPin] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  const [showActivation, setShowActivation] = useState(false);
-  const [showNewBusiness, setShowNewBusiness] = useState(false);
-  const [targetBusinessId, setTargetBusinessId] = useState<string | null>(null);
-  const [showJoinBusiness, setShowJoinBusiness] = useState(false);
-  const [codeGenerated, setCodeGenerated] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [existingActivationCode, setExistingActivationCode] = useState('');
-  const [existingActivationError, setExistingActivationError] = useState('');
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [showLinkEmployee, setShowLinkEmployee] = useState(false);
-  const [employeeBusinessId, setEmployeeBusinessId] = useState('');
-  const [linkingError, setLinkingError] = useState('');
-  const [isLinking, setIsLinking] = useState(false);
+  const { loginWithEmail, signupWithEmail, addBusiness, addUser, updateSettings, verifyAdminPin, getBusinessCode, updateAdminPin } = useAppStore();
+  const navigate = useNavigate();
 
-  const [businessForm, setBusinessForm] = useState(() => {
-    const saved = localStorage.getItem('newBusinessFormDraft');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch(e) {}
-    }
-    return { name: '', location: '', district: '', phone: '', ownerName: '', activationCode: '' };
-  });
+  const [isLogin, setIsLogin] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showAdminPin, setShowAdminPin] = useState(false);
+  const [adminPinInput, setAdminPinInput] = useState('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
 
-  useEffect(() => {
-    localStorage.setItem('newBusinessFormDraft', JSON.stringify(businessForm));
-  }, [businessForm]);
+  // Login Form
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
 
-  const [pendingActivation, setPendingActivation] = useState<{ bId: string, payload: any, newBizId: string, expTimestamp: number } | null>(null);
+  // Sign Up Form
+  const [signupBizName, setSignupBizName] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupWhatsapp, setSignupWhatsapp] = useState('');
+  const [signupLocation, setSignupLocation] = useState('');
+  const [signupDistrict, setSignupDistrict] = useState('');
+
+  const [showExistingCodeModal, setShowExistingCodeModal] = useState(false);
+  const [existingEmail, setExistingEmail] = useState('');
+  const [existingPassword, setExistingPassword] = useState('');
+  const [generatedExistingCode, setGeneratedExistingCode] = useState('');
+  const [showExistingPassword, setShowExistingPassword] = useState(false);
   
-  const handleActivateApp = () => {
-    if (!businessForm.ownerName.trim()) {
-      alert("Please enter the owner's name");
+  const [deviceActivationCode, setDeviceActivationCode] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  // Forgot PIN state
+  const [showForgotPin, setShowForgotPin] = useState(false);
+  const [showNewPinForm, setShowNewPinForm] = useState(false);
+  const [newAdminPin, setNewAdminPin] = useState('');
+  const [showNewAdminPin, setShowNewAdminPin] = useState(true);
+  const [forgotName, setForgotName] = useState('');
+  const [forgotDate, setForgotDate] = useState('');
+  const [forgotCompany, setForgotCompany] = useState('');
+  const [forgotYear, setForgotYear] = useState('');
+  const [forgotError, setForgotError] = useState('');
+
+  // Forgot Password user state
+  const [showForgotPasswordModal, setShowForgotPasswordModal] = useState(false);
+  const [fpEmail, setFpEmail] = useState('');
+  const [fpCodeSent, setFpCodeSent] = useState(false);
+  const [fpCode, setFpCode] = useState('');
+  const [fpVerified, setFpVerified] = useState(false);
+  const [fpNewPassword, setFpNewPassword] = useState('');
+  const [fpConfirmPassword, setFpConfirmPassword] = useState('');
+  const [fpError, setFpError] = useState('');
+
+  const handleFpSendCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFpError('');
+    if (!fpEmail.trim()) {
+      setFpError('Please enter your email.');
       return;
     }
-    if (!businessForm.activationCode) {
-      alert("Please paste the activation code");
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(fpEmail);
+    setLoading(false);
+    if (error) {
+      setFpError(error.message);
+    } else {
+      setFpCodeSent(true);
+    }
+  };
+
+  const handleFpVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFpError('');
+    if (!fpCode.trim()) {
+      setFpError('Please enter the verification code.');
+      return;
+    }
+    setLoading(true);
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: fpEmail,
+      token: fpCode,
+      type: 'recovery'
+    });
+    setLoading(false);
+    if (error) {
+      setFpError(error.message);
+    } else {
+      setFpVerified(true);
+    }
+  };
+
+  const handleFpResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFpError('');
+    if (!fpNewPassword || !fpConfirmPassword) {
+      setFpError('Please fill in all fields.');
+      return;
+    }
+    if (fpNewPassword !== fpConfirmPassword) {
+      setFpError('Passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    const { error } = await supabase.auth.updateUser({
+      password: fpNewPassword
+    });
+    if (error) {
+      setFpError(error.message);
+      setLoading(false);
+      return;
+    }
+    
+    // sign them out so they can log in cleanly
+    await supabase.auth.signOut();
+    
+    setLoading(false);
+    alert('Password updated successfully. Please log in with your new password.');
+    setShowForgotPasswordModal(false);
+    setFpEmail('');
+    setFpCodeSent(false);
+    setFpCode('');
+    setFpVerified(false);
+    setFpNewPassword('');
+    setFpConfirmPassword('');
+  };
+
+  const handleGenerateExistingCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setLoading(true);
+
+    if (!existingEmail.trim() || !existingPassword.trim()) {
+      setErrorMsg('Please enter Email and Password.');
+      setLoading(false);
+      return;
+    }
+
+    const res = await getBusinessCode(existingEmail, existingPassword);
+    if (res.success && res.code) {
+      setGeneratedExistingCode(res.code);
+    } else {
+      setErrorMsg(res.error || 'Authentication failed.');
+    }
+    setLoading(false);
+  };
+
+  const handleForgotSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotError('');
+    
+    // Strict validation
+    if (
+      forgotName.trim() === "Akampulira Eddyman Edrine" &&
+      forgotDate === "2004-01-05" &&
+      forgotCompany.trim() === "ONE/1" &&
+      forgotYear.trim() === "2026"
+    ) {
+      // Success, show the reset PIN form
+      setShowNewPinForm(true);
+      setShowForgotPin(false);
+      setForgotName('');
+      setForgotDate('');
+      setForgotCompany('');
+      setForgotYear('');
+    } else {
+      setForgotError('Incorrect details provided.');
+    }
+  };
+
+  const handleNewPinSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newAdminPin.length !== 6) {
+      alert("New PIN must be exactly 6 digits");
+      return;
+    }
+    updateAdminPin(newAdminPin);
+    alert("Admin PIN updated successfully!");
+    setShowNewPinForm(false);
+    setNewAdminPin('');
+    // Optionally auto-login, or let them login normally:
+    setAdminPinInput(newAdminPin);
+  };
+
+  const handleAdminAccess = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminPinInput.length !== 6) {
+      alert("PIN must be exactly 6 digits");
+      return;
+    }
+    if (verifyAdminPin(adminPinInput)) {
+      navigate('/admin');
+    } else {
+      setErrorMsg('Incorrect Admin PIN');
+      setShowAdminPin(false);
+      setAdminPinInput('');
+    }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setLoading(true);
+    
+    if (!loginEmail.trim() || !loginPassword.trim()) {
+      setErrorMsg('Please enter Email and Password.');
+      setLoading(false);
+      return;
+    }
+
+    const res = await loginWithEmail(loginEmail, loginPassword);
+    if (res.success) {
+      navigate("/");
+    } else {
+      setErrorMsg(res.error || 'Login failed.');
+    }
+    setLoading(false);
+  };
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setLoading(true);
+
+    if (!signupBizName.trim() || !signupEmail.trim() || !signupPassword.trim() || !signupWhatsapp.trim() || !signupLocation.trim() || !signupDistrict.trim()) {
+      setErrorMsg('Please fill out all fields.');
+      setLoading(false);
       return;
     }
 
     try {
-      const decoded = atob(businessForm.activationCode.trim());
-      const payload = JSON.parse(decoded);
-
-      const bId = payload.bId;
-      if (!bId) {
-        alert("Invalid activation code (no business ID found)");
-        return;
-      }
-
-      // 1. Calculate Expiry
-      let expTimestamp = payload.exp;
+      const res = await signupWithEmail(signupEmail, signupPassword, signupBizName, signupLocation, signupDistrict, signupWhatsapp);
       
-      if (!expTimestamp) {
-        // Fallback for older codes without .exp
-        const duration = payload.t as string;
-        const ts = payload.ts as number;
-        const now = new Date(ts);
-        if (duration.startsWith('Daily')) {
-          const parts = duration.split(' ');
-          if (parts.length >= 3) {
-            const time = parts[1];
-            const amPm = parts[2];
-            const [hoursStr, minutesStr] = time.split(':');
-            let hours = parseInt(hoursStr, 10);
-            if (amPm === 'PM' && hours !== 12) hours += 12;
-            if (amPm === 'AM' && hours === 12) hours = 0;
-            now.setDate(now.getDate() + 1);
-            now.setHours(hours, parseInt(minutesStr, 10), 0, 0);
-          } else {
-            now.setDate(now.getDate() + 1);
-          }
-        } else if (duration.startsWith('Custom:')) {
-          const toPartMatch = duration.match(/to\s+(\d{4}-\d{2}-\d{2})\s+(\d+):(\d+)\s+(AM|PM)/i);
-          if (toPartMatch) {
-            const dateStr = toPartMatch[1];
-            let hrs = parseInt(toPartMatch[2], 10);
-            const mins = parseInt(toPartMatch[3], 10);
-            const ampm = toPartMatch[4].toUpperCase();
-            if (ampm === 'PM' && hrs !== 12) hrs += 12;
-            if (ampm === 'AM' && hrs === 12) hrs = 0;
-            const dt = new Date(`${dateStr}T00:00:00`);
-            dt.setHours(hrs, mins, 0, 0);
-            now.setTime(dt.getTime());
-          }
-        } else if (duration === '1 Month') now.setMonth(now.getMonth() + 1);
-        else if (duration === '3 Months') now.setMonth(now.getMonth() + 3);
-        else if (duration === '6 Months') now.setMonth(now.getMonth() + 6);
-        else if (duration === '1 Year') now.setFullYear(now.getFullYear() + 1);
-        else if (duration === 'Lifetime') now.setFullYear(now.getFullYear() + 100);
-        else {
-          alert("Invalid duration format.");
-          return;
-        }
-        expTimestamp = now.getTime();
-      }
-
-      if (expTimestamp < Date.now()) {
-        alert("This activation code has already expired.");
+      if (!res.success) {
+        setErrorMsg(res.error || 'Error occurred during sign up.');
+        setLoading(false);
         return;
       }
 
-      // Hide the form, and set pending activation to show PIN setup
-      setShowNewBusiness(false);
-      setPendingActivation({ bId, payload, newBizId: bId, expTimestamp });
-    } catch(e) {
-      alert("Invalid activation code format.");
+      setExistingEmail(signupEmail);
+      setExistingPassword(signupPassword);
+      setSignupBizName('');
+      setSignupEmail('');
+      setSignupPassword('');
+      setSignupWhatsapp('');
+      setSignupLocation('');
+      setSignupDistrict('');
+      setIsLogin(true);
+      setShowExistingCodeModal(true);
+      
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error occurred during sign up.');
+    } finally {
+      setLoading(false);
     }
   };
 
-  // Admin Login State
-  const [showAdminAccess, setShowAdminAccess] = useState(false);
-  const [showAdminPinModal, setShowAdminPinModal] = useState(false);
-  const [adminPinInput, setAdminPinInput] = useState("");
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4 relative py-12">
+      <button 
+        onClick={() => { setShowAdminPin(true); setErrorMsg(''); }}
+        className="absolute top-6 right-6 text-gray-400 hover:text-blue-600 transition-colors bg-white p-2.5 rounded-xl shadow-sm border border-gray-100"
+        title="Admin settings"
+      >
+        <ShieldAlert size={20} />
+      </button>
 
-  const [createdBusinessCode, setCreatedBusinessCode] = useState<string | null>(null);
-  const [isCopied, setIsCopied] = useState(false);
-  const [pinVisible, setPinVisible] = useState(false);
-  const [adminError, setAdminError] = useState(false);
+      {showExistingCodeModal && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-sm shadow-xl relative animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh] overflow-hidden">
+            <button 
+              onClick={() => { setShowExistingCodeModal(false); setGeneratedExistingCode(''); setExistingEmail(''); setExistingPassword(''); setDeviceActivationCode(''); }}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 z-10"
+            >
+              <div className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 bg-white/50 text-xl leading-none">&times;</div>
+            </button>
+            
+            <div className="p-6 overflow-y-auto flex-1">
+              <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mb-4">
+                <Building2 size={24} />
+              </div>
+              <h2 className="text-xl font-bold text-gray-900 mb-2">Existing Business</h2>
+              
+              {generatedExistingCode ? (
+              <div>
+                <p className="text-gray-500 text-sm mb-6">Give this code to your Admin to activate your business on this device.</p>
+                <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 text-center mb-4 relative">
+                  <p className="text-xs font-bold text-blue-600 uppercase tracking-widest mb-2">Business Code</p>
+                  <p className="text-2xl font-bold text-gray-900 tracking-widest">{generatedExistingCode}</p>
+                </div>
+                
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(generatedExistingCode);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold py-3 rounded-xl shadow-sm transition-all mb-8"
+                >
+                  {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} />}
+                  {copied ? 'Copied!' : 'Copy Code'}
+                </button>
 
-  const navigate = useNavigate();
+                <div className="border-t border-gray-100 pt-6 mb-6">
+                  <p className="text-gray-900 font-bold mb-2">Activate Device</p>
+                  <p className="text-gray-500 text-xs mb-4">Paste the activation code securely provided by your admin below.</p>
+                  <div className="relative mb-4">
+                    <Key size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input 
+                      type="text" 
+                      value={deviceActivationCode}
+                      onChange={e => setDeviceActivationCode(e.target.value)}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3 text-[14px] outline-none focus:border-blue-500 focus:bg-white transition-colors" 
+                      placeholder="Paste activation code..."
+                    />
+                  </div>
+                  <button
+                    onClick={async () => {
+                      setErrorMsg('');
+                      if (!deviceActivationCode.trim()) {
+                        setErrorMsg('Please paste the activation code');
+                        return;
+                      }
+                      setLoading(true);
+                      try {
+                        const decoded = JSON.parse(atob(deviceActivationCode));
+                        if (decoded && decoded.bId) {
+                          if (decoded.codeExp && Date.now() > decoded.codeExp) {
+                            setErrorMsg('This activation code has expired (30m limit). Please request a new one.');
+                            setLoading(false);
+                            return;
+                          }
+                          // Wait! We should also check if the subscription itself is expired before accepting it!
+                          if (decoded.exp && Date.now() > decoded.exp) {
+                            setErrorMsg('The subscription duration for this code is already in the past.');
+                            setLoading(false);
+                            return;
+                          }
+                          const joinRes = await useAppStore.getState().joinBusiness(decoded.bId);
+                          if (joinRes.success) {
+                            const expiresAt = decoded.exp || Date.now() + 30 * 24 * 60 * 60 * 1000;
+                            useAppStore.getState().updateSettings({
+                              activationCode: deviceActivationCode,
+                              activationExpiresAt: expiresAt
+                            });
+                            const loginRes = await useAppStore.getState().loginWithEmail(existingEmail, existingPassword);
+                            if (loginRes.success) {
+                              setShowExistingCodeModal(false);
+                            } else {
+                              setErrorMsg(loginRes.error || 'Failed to login after activation');
+                            }
+                          } else {
+                            setErrorMsg(joinRes.error || 'Failed to join business');
+                          }
+                        } else {
+                          setErrorMsg('Invalid activation code structure');
+                        }
+                      } catch(err) {
+                        setErrorMsg('Invalid activation code format');
+                      }
+                      setLoading(false);
+                    }}
+                    disabled={loading || !deviceActivationCode.trim()}
+                    className="w-full bg-black hover:bg-gray-800 text-white font-bold py-3.5 rounded-xl shadow-lg active:scale-[0.98] transition-all disabled:opacity-70 flex justify-center items-center gap-2"
+                  >
+                    {loading ? (
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
+                    ) : 'Activate & Login'}
+                  </button>
+                </div>
 
-  const handleAdminLogin = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (verifyAdminPin(adminPinInput)) {
-      navigate("/admin");
-    } else {
-      setAdminError(true);
-      setTimeout(() => setAdminError(false), 1000);
-    }
-  };
-
-  const handleUnlock = (pin: string) => {
-    if (!selectedUserId) return false;
-    const currentUsers = useAppStore.getState().users;
-    const user = currentUsers.find((u) => u.id === selectedUserId);
-    if (!user) return false;
-
-    let isValid = false;
-    if (
-      user.pin.startsWith("$2a$") ||
-      user.pin.startsWith("$2b$") ||
-      user.pin.startsWith("$2y$")
-    ) {
-      isValid = verifyPin(pin, user.pin);
-    } else {
-      isValid = user.pin === pin;
-    }
-
-    if (!isValid) {
-      setError(true);
-      setTimeout(() => setError(false), 1000);
-      return false;
-    }
-    setVerifiedUserId(selectedUserId);
-    setVerifiedUserPin(pin);
-    return true;
-  };
-
-  const handleConfirmLogin = () => {
-    if (!verifiedUserId || !verifiedUserPin) return;
-    const user = users.find((u) => u.id === verifiedUserId);
-    if (!user) return;
-    login(user.id, verifiedUserPin, targetBusinessId || undefined);
-    navigate("/");
-  };
-
-  if (pendingActivation) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-[2rem] p-8 shadow-sm border border-gray-100 animate-in fade-in zoom-in-95 duration-200 text-center">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Create New PIN</h2>
-          <p className="text-gray-500 mb-8">Set a 4-digit PIN for {businessForm.ownerName}</p>
-          
-          <div className="flex justify-center mb-8">
-            <div className="flex space-x-4">
-              {[0, 1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className={`w-4 h-4 rounded-full transition-all duration-300 ${
-                    adminPinInput.length > i ? 'bg-blue-600 scale-110' : 'bg-gray-200'
-                  }`}
-                />
-              ))}
+                <button
+                  onClick={() => setShowExistingCodeModal(false)}
+                  className="w-full bg-white hover:bg-gray-50 border border-gray-200 text-gray-500 font-bold py-3.5 rounded-xl transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="text-gray-500 text-sm mb-6">Login below to get your Business Code.</p>
+                
+                <form onSubmit={handleGenerateExistingCode}>
+                  <div className="space-y-4 mb-6">
+                    <div className="relative">
+                      <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <input 
+                        type="email" 
+                        value={existingEmail}
+                        onChange={e => setExistingEmail(e.target.value)}
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors" 
+                        placeholder="Owner Email"
+                      />
+                    </div>
+                    <div className="relative">
+                      <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <input 
+                        type={showExistingPassword ? "text" : "password"} 
+                        value={existingPassword}
+                        onChange={e => setExistingPassword(e.target.value)}
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors" 
+                        placeholder="Password"
+                      />
+                      <button 
+                        type="button"
+                        onClick={() => setShowExistingPassword(!showExistingPassword)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                      >
+                        {showExistingPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-gray-900 hover:bg-black text-white font-bold py-3.5 rounded-xl shadow-lg active:scale-[0.98] transition-all disabled:opacity-70 flex justify-center items-center gap-2"
+                  >
+                    {loading ? (
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
+                    ) : 'Get Business Code'}
+                  </button>
+                </form>
+              </>
+            )}
             </div>
           </div>
+        </div>
+      )}
 
-          <div className="grid grid-cols-3 gap-4 mb-8 max-w-[280px] mx-auto">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-              <button
-                key={num}
-                onClick={() => {
-                  if (adminPinInput.length < 4) {
-                    const newPin = adminPinInput + num.toString();
-                    setAdminPinInput(newPin);
-                    
-                    if (newPin.length === 4) {
-                      // Finalize Activation
-                      const { bId, payload, expTimestamp } = pendingActivation;
-                      
-                      const newOwnerId = `OWN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-                      
-                      const finalOwnerId = addUser({
-                       id: newOwnerId,
-                       name: businessForm.ownerName,
-                       role: 'owner',
-                       pin: newPin,
-                       businessIds: [bId]
-                      } as any);
-
-                      const newBizId = addBusiness({
-                        id: bId,
-                        name: payload.s || businessForm.name || 'Activated Business',
-                        location: payload.l || businessForm.location || '',
-                        district: payload.c || businessForm.district || '',
-                        phone: businessForm.phone,
-                        ownerId: finalOwnerId
-                      });
-
-                      if (newBizId) {
-                        localStorage.setItem('biz_activation_code', businessForm.activationCode.trim());
-                        localStorage.setItem('biz_activation_base_products', (payload.np === 'Unlimited' ? '999999' : String(payload.np || 0)));
-                        
-                        useAppStore.getState().setCurrentBusiness(newBizId);
-
-                        updateSettings({
-                          activationCode: businessForm.activationCode.trim(),
-                          activationExpiresAt: expTimestamp
-                        });
-
-                        setBusinessForm({ name: '', location: '', district: '', phone: '', ownerName: '', activationCode: '' });
-                        sessionStorage.removeItem('newBusinessFormDraft');
-                        
-                        setPendingActivation(null);
-                        
-                        // We generated a new user and pin, so we can directly log them in bypassing the PIN lock for the first time
-                        // Or we can just set them as selected and let them type the pin they just created.
-                        setTargetBusinessId(newBizId);
-                        setSelectedUserId(finalOwnerId);
-                        
-                        alert("App Activated Successfully for New Business! Please re-enter the PIN you just created.");
-                      }
-                    }
-                  }
-                }}
-                className="w-16 h-16 rounded-full bg-gray-50 hover:bg-gray-100 text-gray-900 text-2xl font-semibold flex items-center justify-center transition-colors active:bg-gray-200 mx-auto"
-              >
-                {num}
-              </button>
-            ))}
-            <div className="col-start-2">
-              <button
-                onClick={() => {
-                  if (adminPinInput.length < 4) {
-                    const newPin = adminPinInput + '0';
-                    setAdminPinInput(newPin);
-                    
-                    if (newPin.length === 4) {
-                      // Finalize Activation
-                      const { bId, payload, expTimestamp } = pendingActivation;
-                      
-                      const newOwnerId = `OWN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-                      
-                      const finalOwnerId = addUser({
-                       id: newOwnerId,
-                       name: businessForm.ownerName,
-                       role: 'owner',
-                       pin: newPin,
-                       businessIds: [bId]
-                      } as any);
-
-                      const newBizId = addBusiness({
-                        id: bId,
-                        name: payload.s || businessForm.name || 'Activated Business',
-                        location: payload.l || businessForm.location || '',
-                        district: payload.c || businessForm.district || '',
-                        phone: businessForm.phone,
-                        ownerId: finalOwnerId
-                      });
-
-                      if (newBizId) {
-                        localStorage.setItem('biz_activation_code', businessForm.activationCode.trim());
-                        localStorage.setItem('biz_activation_base_products', (payload.np === 'Unlimited' ? '999999' : String(payload.np || 0)));
-                        
-                        useAppStore.getState().setCurrentBusiness(newBizId);
-
-                        updateSettings({
-                          activationCode: businessForm.activationCode.trim(),
-                          activationExpiresAt: expTimestamp
-                        });
-
-                        setBusinessForm({ name: '', location: '', district: '', phone: '', ownerName: '', activationCode: '' });
-                        localStorage.removeItem('newBusinessFormDraft');
-                        
-                        setPendingActivation(null);
-                        
-                        setTargetBusinessId(newBizId);
-                        setSelectedUserId(finalOwnerId);
-                        
-                        alert("App Activated Successfully for New Business! Please re-enter the PIN you just created.");
-                      }
-                    }
-                  }
-                }}
-                className="w-16 h-16 rounded-full bg-gray-50 hover:bg-gray-100 text-gray-900 text-2xl font-semibold flex items-center justify-center transition-colors active:bg-gray-200 mx-auto"
-              >
-                0
-              </button>
+      {showAdminPin && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-xl relative animate-in fade-in zoom-in duration-200">
+            <button 
+              onClick={() => { setShowAdminPin(false); setAdminPinInput(''); }}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+            >
+              <EyeOff size={20} className="hidden" />
+              <div className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-xl leading-none">&times;</div>
+            </button>
+            <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mb-4">
+              <Key size={24} />
             </div>
-            <div>
-              <button
-                onClick={() => setAdminPinInput(prev => prev.slice(0, -1))}
-                className="w-16 h-16 rounded-full bg-red-50 text-red-500 hover:bg-red-100 text-sm font-semibold flex items-center justify-center transition-colors active:bg-red-200 mx-auto"
-              >
-                DEL
-              </button>
-            </div>
+            <h2 className="text-xl font-bold text-gray-900 mb-2">Admin Access</h2>
+            <p className="text-gray-500 text-sm mb-6">Enter PIN to access activation settings</p>
+            
+            {showNewPinForm ? (
+              <form onSubmit={handleNewPinSubmit} className="text-left">
+                <p className="text-gray-500 text-sm mb-4">Set a new 6-digit Master PIN.</p>
+                <div className="relative mb-4">
+                  <input 
+                    type={showNewAdminPin ? "text" : "password"} 
+                    autoFocus
+                    maxLength={6}
+                    pattern="\d{6}"
+                    value={newAdminPin}
+                    onChange={e => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      if (val.length <= 6) setNewAdminPin(val);
+                    }}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-12 py-3.5 text-center text-xl tracking-widest outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 font-bold" 
+                    placeholder="••••••"
+                  />
+                  <button 
+                    type="button"
+                    onClick={() => setShowNewAdminPin(!showNewAdminPin)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                  >
+                    {showNewAdminPin ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setShowNewPinForm(false); setShowForgotPin(false); setNewAdminPin(''); }}
+                    className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl transition-all"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl shadow-lg transition-all"
+                  >
+                    Set PIN
+                  </button>
+                </div>
+              </form>
+            ) : showForgotPin ? (
+              <form onSubmit={handleForgotSubmit} className="text-left">
+                <p className="text-gray-500 text-sm mb-4">Complete the following details to verify your identity.</p>
+                {forgotError && (
+                  <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm font-bold mb-4 text-center">
+                    {forgotError}
+                  </div>
+                )}
+                <div className="space-y-4 mb-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-1">Name</label>
+                    <input 
+                      type="text" 
+                      value={forgotName}
+                      onChange={e => setForgotName(e.target.value)}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 outline-none focus:border-blue-500 focus:bg-white text-sm" 
+                      placeholder="Your Name"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-1">Date</label>
+                    <input 
+                      type="date" 
+                      value={forgotDate}
+                      onChange={e => setForgotDate(e.target.value)}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 outline-none focus:border-blue-500 focus:bg-white text-sm" 
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-1">Company</label>
+                    <input 
+                      type="text" 
+                      value={forgotCompany}
+                      onChange={e => setForgotCompany(e.target.value)}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 outline-none focus:border-blue-500 focus:bg-white text-sm" 
+                      placeholder="Company Name"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-1">Year</label>
+                    <input 
+                      type="text" 
+                      value={forgotYear}
+                      onChange={e => setForgotYear(e.target.value)}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 outline-none focus:border-blue-500 focus:bg-white text-sm" 
+                      placeholder="Year"
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setShowForgotPin(false); setForgotError(''); }}
+                    className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl transition-all"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl shadow-lg transition-all"
+                  >
+                    Verify
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <form onSubmit={handleAdminAccess}>
+                  <div className="relative mb-4">
+                    <input 
+                      type={showAdminPassword ? "text" : "password"} 
+                      autoFocus
+                      maxLength={6}
+                      pattern="\d{6}"
+                      value={adminPinInput}
+                      onChange={e => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        if (val.length <= 6) setAdminPinInput(val);
+                      }}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-12 py-3.5 text-center text-xl tracking-widest outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 font-bold" 
+                      placeholder="••••••"
+                    />
+                    <button 
+                      type="button"
+                      onClick={() => setShowAdminPassword(!showAdminPassword)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                    >
+                      {showAdminPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    </button>
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all"
+                  >
+                    Access
+                  </button>
+                </form>
+                <div className="mt-4 text-center">
+                  <button 
+                    type="button" 
+                    onClick={() => setShowForgotPin(true)} 
+                    className="text-blue-600 font-medium text-sm hover:underline"
+                  >
+                    Forgot PIN?
+                  </button>
+                </div>
+              </>
+            )}
           </div>
-          
+        </div>
+      )}
+
+      {showForgotPasswordModal && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-sm shadow-xl p-8 relative animate-in fade-in zoom-in duration-200">
+            <button 
+              onClick={() => { setShowForgotPasswordModal(false); setFpEmail(''); setFpCodeSent(false); setFpCode(''); setFpVerified(false); setFpNewPassword(''); setFpConfirmPassword(''); setFpError(''); }}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+            >
+              ✕
+            </button>
+            <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 mb-6 mx-auto">
+              <Lock size={24} />
+            </div>
+            <h2 className="text-xl font-bold text-gray-900 mb-2 text-center">Forgot Password</h2>
+            
+            {fpError && (
+              <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm font-bold mb-4 text-center">
+                {fpError}
+              </div>
+            )}
+
+            {!fpCodeSent && !fpVerified && (
+              <form onSubmit={handleFpSendCode}>
+                <p className="text-gray-500 text-sm mb-6 text-center">Enter your email and we'll send you a password reset code.</p>
+                <div className="mb-4">
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Email Address</label>
+                  <input 
+                    type="email" 
+                    value={fpEmail}
+                    onChange={e => setFpEmail(e.target.value)}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-blue-500 text-sm" 
+                    placeholder="name@business.com"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all disabled:opacity-70"
+                >
+                  {loading ? 'Sending...' : 'Send Code'}
+                </button>
+              </form>
+            )}
+
+            {fpCodeSent && !fpVerified && (
+              <form onSubmit={handleFpVerifyCode}>
+                <p className="text-gray-500 text-sm mb-6 text-center">Enter the security code sent to <strong>{fpEmail}</strong></p>
+                <div className="mb-4">
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Verification Code</label>
+                  <input 
+                    type="text" 
+                    value={fpCode}
+                    onChange={e => setFpCode(e.target.value)}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-blue-500 text-center tracking-[0.5em] font-bold flex justify-center" 
+                    placeholder="••••••"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all disabled:opacity-70"
+                >
+                  {loading ? 'Verifying...' : 'Verify Code'}
+                </button>
+              </form>
+            )}
+
+            {fpVerified && (
+              <form onSubmit={handleFpResetPassword}>
+                <p className="text-gray-500 text-sm mb-6 text-center">Set your new password.</p>
+                <div className="mb-4 space-y-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">New Password</label>
+                    <input 
+                      type="password" 
+                      value={fpNewPassword}
+                      onChange={e => setFpNewPassword(e.target.value)}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-blue-500 text-sm" 
+                      placeholder="••••••••"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Confirm Password</label>
+                    <input 
+                      type="password" 
+                      value={fpConfirmPassword}
+                      onChange={e => setFpConfirmPassword(e.target.value)}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-blue-500 text-sm" 
+                      placeholder="••••••••"
+                      required
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl transition-all disabled:opacity-70"
+                >
+                  {loading ? 'Updating...' : 'Update Password'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-sm border border-gray-100">
+        <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-6 transform -rotate-3">
+          <Building2 size={32} />
+        </div>
+        <h1 className="text-3xl font-bold text-center text-gray-900 mb-2">BizIncome</h1>
+        <p className="text-center text-gray-500 mb-8">Manage your business finances</p>
+
+        <div className="flex bg-gray-100 p-1 rounded-xl mb-8">
           <button
-            onClick={() => {
-              setPendingActivation(null);
-              setAdminPinInput('');
-              setShowNewBusiness(true);
-            }}
-            className="text-gray-400 hover:text-gray-600 font-medium"
+            onClick={() => { setIsLogin(true); setErrorMsg(''); }}
+            className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all ${isLogin ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
           >
-            Cancel
+            Login
+          </button>
+          <button
+            onClick={() => { setIsLogin(false); setErrorMsg(''); }}
+            className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all ${!isLogin ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+          >
+            Sign Up
           </button>
         </div>
-      </div>
-    );
-  }
 
-  if (verifiedUserId) {
-    const user = users.find((u) => u.id === verifiedUserId);
-    const business = user
-      ? businesses.find((b) => targetBusinessId ? b.id === targetBusinessId : (user.businessIds || []).includes(b.id))
-      : null;
-
-    if (user && business) {
-      return (
-        <EmployeeLoginModal
-          user={user}
-          business={business}
-          onCancel={() => {
-            setVerifiedUserId(null);
-            setVerifiedUserPin(null);
-            setSelectedUserId(null);
-            setTargetBusinessId(null);
-          }}
-          onConfirm={handleConfirmLogin}
-        />
-      );
-    } else if (user) {
-      // If no business found, just log them in directly
-      handleConfirmLogin();
-      return null;
-    }
-  }
-
-  if (showAdminAccess) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        {showAdminPinModal && (
-          <ChangeMasterPinModal onClose={() => setShowAdminPinModal(false)} />
+        {errorMsg && (
+          <div className="bg-red-50 text-red-600 p-4 rounded-xl text-sm font-bold mb-6 text-center animate-in slide-in-from-top-2 border border-red-100">
+            {errorMsg}
+          </div>
         )}
-        <div className="max-w-md w-full bg-white rounded-[2rem] p-8 shadow-sm border border-gray-100 animate-in fade-in zoom-in-95 duration-200">
-          <button
-            onClick={() => {
-              setShowAdminAccess(false);
-              setAdminPinInput("");
-              setAdminError(false);
-            }}
-            className="mb-8 text-gray-500 hover:text-gray-900 transition-colors"
-          >
-            <ArrowLeft size={24} />
-          </button>
 
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            Admin Access
-          </h1>
-          <p className="text-gray-500 mb-8">
-            Enter master PIN to generate activation codes.
-          </p>
+        {isLogin ? (
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Business Email</label>
+              <div className="relative">
+                <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input 
+                  type="email" 
+                  value={loginEmail}
+                  onChange={e => setLoginEmail(e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  placeholder="owner@business.com"
+                />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest">Password</label>
+                <button 
+                  type="button" 
+                  onClick={() => setShowForgotPasswordModal(true)}
+                  className="text-xs font-bold text-blue-600 hover:text-blue-800"
+                >
+                  Forgot Password?
+                </button>
+              </div>
+              <div className="relative">
+                <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input 
+                  type={showPassword ? "text" : "password"} 
+                  value={loginPassword}
+                  onChange={e => setLoginPassword(e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  placeholder="••••••••"
+                />
+                <button 
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full mt-6 bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all disabled:opacity-70 flex justify-center items-center gap-2"
+            >
+              {loading ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
+                  Logging in...
+                </>
+              ) : (
+                <>
+                  <LogIn size={20} />
+                  Login
+                </>
+              )}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleSignup} className="space-y-4">
+            <div>
+              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Business Name</label>
+              <div className="relative">
+                <Building2 size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input 
+                  type="text" 
+                  value={signupBizName}
+                  onChange={e => setSignupBizName(e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  placeholder="My Business Ltd"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Business Email</label>
+              <div className="relative">
+                <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input 
+                  type="email" 
+                  value={signupEmail}
+                  onChange={e => setSignupEmail(e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  placeholder="owner@business.com"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Password</label>
+              <div className="relative">
+                <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input 
+                  type={showPassword ? "text" : "password"} 
+                  value={signupPassword}
+                  onChange={e => setSignupPassword(e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  placeholder="Create a strong password"
+                />
+                <button 
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
 
-          <form onSubmit={handleAdminLogin}>
-            <div className="relative mb-8">
-              <input
-                type={pinVisible ? "text" : "password"}
-                className={
-                  "w-full px-6 py-4 rounded-2xl border text-center tracking-widest text-lg font-bold outline-none transition-all " +
-                  (adminError
-                    ? "border-red-500 text-red-500 bg-red-50 animate-shake"
-                    : "border-gray-200 bg-gray-50 focus:border-blue-500 focus:bg-white")
-                }
-                placeholder="• • • • • •"
-                value={adminPinInput}
-                onChange={(e) => setAdminPinInput(e.target.value)}
-                maxLength={6}
-                autoFocus
-              />
-              <button
-                type="button"
-                onClick={() => setPinVisible(!pinVisible)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-2"
-              >
-                {pinVisible ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
+            <div>
+              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">WhatsApp Number</label>
+              <div className="relative">
+                <Phone size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input 
+                  type="tel" 
+                  value={signupWhatsapp}
+                  onChange={e => setSignupWhatsapp(e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  placeholder="+256 123 456 789"
+                />
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Location</label>
+                <div className="relative">
+                  <MapPin size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input 
+                    type="text" 
+                    value={signupLocation}
+                    onChange={e => setSignupLocation(e.target.value)}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                    placeholder="e.g. Kampala Rd"
+                  />
+                </div>
+              </div>
+              
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">District</label>
+                <div className="relative">
+                  <Map size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input 
+                    type="text" 
+                    value={signupDistrict}
+                    onChange={e => setSignupDistrict(e.target.value)}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                    placeholder="e.g. Kampala"
+                  />
+                </div>
+              </div>
             </div>
 
             <button
               type="submit"
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg py-4 rounded-2xl transition-all shadow-lg shadow-blue-500/20 active:scale-[0.98] mb-8"
+              disabled={loading}
+              className="w-full mt-6 bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all disabled:opacity-70 flex justify-center items-center gap-2"
             >
-              Login
-            </button>
-
-            <div className="pt-8 border-t border-gray-100 text-center">
-              <button
-                type="button"
-                onClick={() => setShowAdminPinModal(true)}
-                className="text-xs font-bold text-gray-400 hover:text-gray-600 tracking-widest uppercase transition-colors"
-              >
-                Change Master PIN
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    );
-  }
-
-  if (selectedUserId) {
-    const user = users.find((u) => u.id === selectedUserId);
-    if (!user) {
-      setTimeout(() => setSelectedUserId(null), 0);
-      return null;
-    }
-    return (
-      <PinLock
-        onUnlock={(enteredPin) => handleUnlock(enteredPin)}
-        user={user}
-        onBack={() => { setSelectedUserId(null); setTargetBusinessId(null); }}
-      />
-    );
-  }
-
-  if (showActivation) {
-    return <ActivationScreen onBack={() => setShowActivation(false)} />;
-  }
-
-  return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4 relative">
-      <button
-        onClick={() => setShowAdminAccess(true)}
-        className="absolute top-6 right-6 p-3 bg-white text-gray-400 hover:text-blue-600 rounded-full shadow-sm border border-gray-100 hover:border-blue-200 transition-all"
-        title="Admin Setup"
-      >
-        <Shield size={24} />
-      </button>
-
-      <div className="max-w-md w-full">
-        {users.length > 0 ? (
-          <>
-            <h1 className="text-3xl font-bold text-center text-gray-900 mb-8">
-              Who is signing in?
-            </h1>
-            <div className="grid grid-cols-2 gap-4 mb-10">
-              {Array.from(new Map(users.map(u => [u.id, u])).values()).map((u) => (
-                <div key={u.id} className="relative group">
-                  <button
-                    onClick={() => setSelectedUserId(u.id)}
-                    className="w-full bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:border-blue-500 hover:shadow-md transition-all flex flex-col items-center gap-3"
-                  >
-                    <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center">
-                      <UserCircle2 size={32} />
-                    </div>
-                    <div className="text-center">
-                      <p className="font-bold text-gray-900">{u.name}</p>
-                      <p className="text-xs text-gray-500 capitalize">{u.role}</p>
-                      {u.businessIds && u.businessIds.length > 0 && (
-                        <p className="text-[10px] text-gray-400 mt-1 max-w-[120px] truncate">
-                          {businesses.find(b => b.id === u.businessIds[0])?.name || 'Unknown Business'}
-                        </p>
-                      )}
-                    </div>
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (window.confirm(`Are you sure you want to remove ${u.name} from this device?`)) {
-                        useAppStore.setState(state => ({
-                          users: state.users.filter(x => x.id !== u.id)
-                        }));
-                      }
-                    }}
-                    className="absolute -top-2 -right-2 bg-white text-gray-400 hover:text-red-500 rounded-full p-1.5 shadow-sm border border-gray-100 opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="Remove Account"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ))}
-            </div>
-            
-            <div className="text-center pb-8">
-              <button 
-                onClick={() => setShowResetConfirm(true)} 
-                className="text-red-400 hover:text-red-600 text-sm font-bold transition-colors underline"
-              >
-                Reset All App Data
-              </button>
-            </div>
-            
-            {showResetConfirm && (
-              <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-                <div className="bg-white rounded-[2rem] w-full max-w-sm p-6 shadow-xl animate-in fade-in zoom-in-95">
-                  <h2 className="text-xl font-bold text-gray-900 mb-2">Reset All Data?</h2>
-                  <p className="text-gray-500 mb-6">Are you sure you want to completely wipe all accounts, businesses, and app data and start fresh? This cannot be undone.</p>
-                  <div className="flex gap-3">
-                    <button 
-                      onClick={() => setShowResetConfirm(false)}
-                      className="flex-1 px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-colors"
-                    >
-                      Cancel
-                    </button>
-                    <button 
-                      onClick={() => {
-                        try {
-                          localStorage.clear();
-                          sessionStorage.clear();
-                          resetData();
-                          if (useAppStore.persist && typeof useAppStore.persist.clearStorage === 'function') {
-                            useAppStore.persist.clearStorage();
-                          }
-                        } catch (e) {
-                          console.error(e);
-                        }
-                        window.location.href = '/';
-                      }}
-                      className="flex-1 px-4 py-3 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl transition-colors"
-                    >
-                      Yes, Reset
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="text-center mb-10 bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
-            <div className="w-20 h-20 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Building2 size={40} />
-            </div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-4">
-              Welcome to BizIncome
-            </h1>
-            <p className="text-gray-500 mb-6">
-              To get started, please setup your new business profile and activate the app.
-            </p>
-            <button
-              onClick={() => setShowNewBusiness(true)}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all flex items-center justify-center mx-auto gap-2 w-full"
-            >
-              <Building2 size={20} />
-              Setup New Business
-            </button>
-            <button
-              onClick={() => setShowJoinBusiness(true)}
-              className="mt-4 bg-white hover:bg-gray-50 border-2 border-blue-600 text-blue-600 font-bold py-4 px-8 rounded-xl active:scale-[0.98] transition-all flex items-center justify-center mx-auto gap-2 w-full"
-            >
-              <Building2 size={20} />
-              Activate existing business
-            </button>
-            <button
-              onClick={() => setShowLinkEmployee(true)}
-              className="mt-4 bg-white hover:bg-gray-50 border-2 border-green-600 text-green-600 font-bold py-4 px-8 rounded-xl active:scale-[0.98] transition-all flex items-center justify-center mx-auto gap-2 w-full"
-            >
-              <UserCircle2 size={20} />
-              Link Employee Device (Business ID)
-            </button>
-          </div>
-        )}
-
-        <div className="text-center flex flex-col items-center justify-center gap-4">
-          {users.length > 0 && (
-            <>
-              <button
-                onClick={() => setShowJoinBusiness(true)}
-                className="text-xs font-bold text-gray-400 hover:text-blue-500 transition-colors uppercase tracking-widest flex items-center gap-1"
-              >
-                <Building2 size={12} />
-                Activate existing business
-              </button>
-              <button
-                onClick={() => setShowNewBusiness(true)}
-                className="text-xs font-bold text-gray-400 hover:text-blue-500 transition-colors uppercase tracking-widest flex items-center gap-1"
-              >
-                <Building2 size={12} />
-                New Business
-              </button>
-              <button
-                onClick={() => setShowLinkEmployee(true)}
-                className="text-xs font-bold text-gray-400 hover:text-green-500 transition-colors uppercase tracking-widest flex items-center gap-1"
-              >
-                <UserCircle2 size={12} />
-                Link Employee Device
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {showLinkEmployee && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-[2rem] w-full max-w-md p-8 shadow-xl animate-in fade-in zoom-in-95">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-gray-900">Link Employee Device</h2>
-              <button 
-                onClick={() => {
-                  setShowLinkEmployee(false);
-                  setEmployeeBusinessId('');
-                  setLinkingError('');
-                }}
-                className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            
-            <p className="text-gray-500 mb-6 text-sm">
-              Paste the <span className="font-bold text-gray-700">Business ID</span> shared by your administrator to sync this device with the business.
-            </p>
-
-            <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">PASTE BUSINESS ID HERE</label>
-            <input 
-              type="text" 
-              className="w-full bg-blue-50/30 border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-bold tracking-widest text-[#1F66FF] mb-2" 
-              value={employeeBusinessId} 
-              onChange={e => {
-                setEmployeeBusinessId(e.target.value);
-                setLinkingError('');
-              }}
-              placeholder="e.g. fd23-8cba-..."
-            />
-            {linkingError && (
-              <p className="text-red-500 text-xs font-bold mb-4">{linkingError}</p>
-            )}
-
-            <button
-              onClick={async () => {
-                if (!employeeBusinessId.trim()) {
-                  setLinkingError('Please paste a Business ID first.');
-                  return;
-                }
-                setIsLinking(true);
-                setLinkingError('');
-                try {
-                  const result = await joinBusiness(employeeBusinessId.trim());
-                  if (result.success) {
-                     alert("Device successfully linked! You can now select your employee account.");
-                     setShowLinkEmployee(false);
-                     setEmployeeBusinessId('');
-                  } else {
-                     setLinkingError(result.error || "Failed to join this business.");
-                  }
-                } catch(e) {
-                  setLinkingError("Error syncing business data.");
-                } finally {
-                  setIsLinking(false);
-                }
-              }}
-              disabled={isLinking}
-              className="w-full mt-4 bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-green-500/20 active:scale-[0.98] transition-all disabled:opacity-70 flex justify-center items-center"
-            >
-              {isLinking ? (
-                <span className="flex items-center gap-2">
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
-                  Syncing...
-                </span>
-              ) : 'Sync & Link Device'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {showJoinBusiness && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-[2rem] w-full max-w-md p-6 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-gray-900">Activate Existing Business</h2>
-              <button 
-                onClick={() => {
-                  setShowJoinBusiness(false);
-                  setCodeGenerated(false);
-                  setCopied(false);
-                }}
-                className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              {!codeGenerated ? (
+              {loading ? (
                 <>
-                  <p className="text-gray-600 text-sm mb-2">Click below to generate your business code. Send this code to the admin to get an activation code.</p>
-                  <button 
-                    onClick={() => setCodeGenerated(true)}
-                    className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all"
-                  >
-                    Generate existing business code
-                  </button>
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
+                  Creating account...
                 </>
               ) : (
-                <div className="text-center space-y-4">
-                  <p className="text-gray-600 text-sm mb-2">Your Business Code:</p>
-                  <div className="bg-gray-100 rounded-xl p-4 mb-4">
-                    <p className="text-2xl font-mono font-bold tracking-widest text-gray-900">
-                      {businesses.length > 0 ? businesses[0].id : 'NO-BUSINESS'}
-                    </p>
-                  </div>
-                  <button 
-                    onClick={() => {
-                      navigator.clipboard.writeText(businesses.length > 0 ? businesses[0].id : '');
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 2000);
-                    }}
-                    className={`w-full text-white font-bold py-4 rounded-xl shadow-lg active:scale-[0.98] transition-all ${
-                      copied 
-                        ? 'bg-green-500 hover:bg-green-600 shadow-green-500/20' 
-                        : 'bg-[#1F66FF] hover:bg-blue-700 shadow-blue-500/20'
-                    }`}
-                  >
-                    {copied ? 'Code copied!' : 'Copy'}
-                  </button>
-                </div>
+                <>
+                  <UserPlus size={20} />
+                  Sign Up
+                </>
               )}
+            </button>
+          </form>
+        )}
+      </div>
 
-              <div className="border-t border-gray-100 pt-6 mt-6">
-                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">PASTE ACTIVATION CODE</label>
-                <input 
-                  type="text" 
-                  className="w-full bg-blue-50/30 border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-bold tracking-widest text-[#1F66FF] mb-2" 
-                  value={existingActivationCode} 
-                  onChange={e => {
-                    setExistingActivationCode(e.target.value);
-                    setExistingActivationError('');
-                  }}
-                  placeholder="Paste activation code from admin"
-                />
-                {existingActivationError && (
-                  <p className="text-red-500 text-xs font-bold mb-4">{existingActivationError}</p>
-                )}
-                <button 
-                  onClick={() => {
-                     if (!existingActivationCode.trim()) {
-                       setExistingActivationError('Please paste an activation code');
-                       return;
-                     }
-                     try {
-                       const decoded = atob(existingActivationCode.trim());
-                       const payload = JSON.parse(decoded);
-                       
-                       if (payload && payload.bId) {
-                         const existingBiz = businesses.find(b => b.id.toUpperCase() === payload.bId.toUpperCase());
-                         if (existingBiz) {
-                           localStorage.setItem('biz_activation_code', existingActivationCode.trim());
-                           localStorage.setItem('biz_activation_base_products', (payload.np === 'Unlimited' ? '999999' : String(payload.np || 0)));
-                           
-                           useAppStore.getState().setCurrentBusiness(existingBiz.id);
-                           
-                           let expTimestamp = payload.exp;
-                           if (!expTimestamp) {
-                             const duration = payload.t as string;
-                             const ts = payload.ts as number;
-                             const now = new Date(ts);
-                             if (duration.startsWith('Daily')) {
-                               const parts = duration.split(' ');
-                               if (parts.length >= 3) {
-                                 const time = parts[1];
-                                 const amPm = parts[2];
-                                 const [hoursStr, minutesStr] = time.split(':');
-                                 let hours = parseInt(hoursStr, 10);
-                                 if (amPm === 'PM' && hours !== 12) hours += 12;
-                                 if (amPm === 'AM' && hours === 12) hours = 0;
-                                 now.setDate(now.getDate() + 1);
-                                 now.setHours(hours, parseInt(minutesStr, 10), 0, 0);
-                               } else {
-                                 now.setDate(now.getDate() + 1);
-                               }
-                             } else if (duration.startsWith('Custom:')) {
-                               const toPartMatch = duration.match(/to\s+(\d{4}-\d{2}-\d{2})\s+(\d+):(\d+)\s+(AM|PM)/i);
-                               if (toPartMatch) {
-                                 const dateStr = toPartMatch[1];
-                                 let hrs = parseInt(toPartMatch[2], 10);
-                                 const mins = parseInt(toPartMatch[3], 10);
-                                 const ampm = toPartMatch[4].toUpperCase();
-                                 if (ampm === 'PM' && hrs !== 12) hrs += 12;
-                                 if (ampm === 'AM' && hrs === 12) hrs = 0;
-                                 const dt = new Date(`${dateStr}T00:00:00`);
-                                 dt.setHours(hrs, mins, 0, 0);
-                                 now.setTime(dt.getTime());
-                               }
-                             } else if (duration === '1 Month') now.setMonth(now.getMonth() + 1);
-                             else if (duration === '3 Months') now.setMonth(now.getMonth() + 3);
-                             else if (duration === '6 Months') now.setMonth(now.getMonth() + 6);
-                             else if (duration === '1 Year') now.setFullYear(now.getFullYear() + 1);
-                             else if (duration === 'Lifetime') now.setFullYear(now.getFullYear() + 100);
-                             expTimestamp = now.getTime();
-                           }
-
-                           updateSettings({
-                             activationCode: existingActivationCode.trim(),
-                             activationExpiresAt: expTimestamp
-                           });
-                           
-                           alert('Business activated successfully!');
-                           setShowJoinBusiness(false);
-                           setExistingActivationCode('');
-                         } else {
-                           setExistingActivationError('This activation code is not for your existing business.');
-                         }
-                       } else {
-                         setExistingActivationError('Invalid activation code format.');
-                       }
-                     } catch (err) {
-                       setExistingActivationError('Invalid activation code.');
-                     }
-                  }}
-                  className="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-green-500/20 active:scale-[0.98] transition-all"
-                >
-                  Activate Business
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showNewBusiness && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-[2rem] w-full max-w-md p-6 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-gray-900">{createdBusinessCode ? 'Business Created' : 'New Business'}</h2>
-              <button 
-                onClick={() => {
-                  setShowNewBusiness(false);
-                  setCreatedBusinessCode(null);
-                  setIsCopied(false);
-                }}
-                className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {createdBusinessCode ? (
-              <div className="text-center py-6">
-                <div className="w-16 h-16 bg-green-100 text-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Shield size={32} />
-                </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-2">Business Profile Created!</h3>
-                <p className="text-sm text-gray-500 mb-6">Here is your unique business code. Please copy and save it securely.</p>
-                
-                <div className="bg-gray-50 p-4 border border-gray-200 rounded-xl mb-6">
-                  <div className="text-3xl font-black tracking-widest text-[#1F66FF] mb-3">{createdBusinessCode}</div>
-                  <button 
-                    onClick={() => {
-                      navigator.clipboard.writeText(createdBusinessCode);
-                      setIsCopied(true);
-                      setTimeout(() => setIsCopied(false), 3000);
-                    }}
-                    className={`px-6 py-2.5 rounded-lg text-sm font-bold transition-colors ${isCopied ? 'bg-green-500 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'}`}
-                  >
-                    {isCopied ? 'Copied!' : 'Copy Code'}
-                  </button>
-                </div>
-
-                <button 
-                  onClick={() => {
-                    setShowNewBusiness(false);
-                    setCreatedBusinessCode(null);
-                    setIsCopied(false);
-                  }}
-                  className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all"
-                >
-                  Done
-                </button>
-              </div>
-            ) : (
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              if (!businessForm.ownerName.trim()) {
-                alert('Please enter an owner name');
-                return;
-              }
-              if (!businessForm.name.trim()) {
-                alert('Please enter a business name');
-                return;
-              }
-              
-              // Generate the business code locally. Do NOT save to store yet.
-              const prefix = businessForm.name.replace(/[^a-zA-Z0-9]/g, '').substring(0, 3).toUpperCase();
-              const randStr = Math.random().toString(36).substring(2, 8).toUpperCase();
-              const newBizId = (prefix + randStr).substring(0, 8).padEnd(8, 'X');
-              
-              setCreatedBusinessCode(newBizId);
-            }} className="space-y-4">
-              
-              <div>
-                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">OWNER NAME</label>
-                <input 
-                  type="text" 
-                  required 
-                  className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium" 
-                  value={businessForm.ownerName} 
-                  onChange={e => setBusinessForm({...businessForm, ownerName: e.target.value})} 
-                  placeholder="Enter owner's full name"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">BUSINESS NAME</label>
-                <input type="text" required className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium" value={businessForm.name} onChange={e => setBusinessForm({...businessForm, name: e.target.value})} />
-              </div>
-              
-              <div>
-                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">LOCATION</label>
-                <input type="text" className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium" value={businessForm.location} onChange={e => setBusinessForm({...businessForm, location: e.target.value})} />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">DISTRICT/CITY/AREA</label>
-                <input type="text" className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium" value={businessForm.district} onChange={e => setBusinessForm({...businessForm, district: e.target.value})} />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">CONTACT NUMBER</label>
-                <div className="flex shadow-sm rounded-xl">
-                  <span className="inline-flex items-center px-4 rounded-l-xl border border-r-0 border-gray-200 bg-gray-50 text-gray-500 sm:text-sm font-bold">
-                    +256
-                  </span>
-                  <input type="tel" maxLength={10} className="flex-1 w-full bg-white border border-gray-200 rounded-r-xl px-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium" value={businessForm.phone} onChange={e => setBusinessForm({...businessForm, phone: e.target.value})} />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">NEW ACCOUNT ACTIVATION CODE</label>
-                <div className="relative">
-                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
-                    <Shield size={20} />
-                  </div>
-                  <input type="text" className="w-full bg-blue-50/30 border border-gray-200 rounded-xl pl-11 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-bold tracking-widest text-[#1F66FF]" value={businessForm.activationCode} onChange={e => {
-                    const val = e.target.value;
-                    let newForm = { ...businessForm, activationCode: val };
-                    try {
-                      const decoded = atob(val.trim());
-                      const payload = JSON.parse(decoded);
-                      if (payload && payload.s) {
-                         newForm.name = payload.s;
-                         if (payload.l) newForm.location = payload.l;
-                         if (payload.c) newForm.district = payload.c;
-                      }
-                    } catch(err) {}
-                    setBusinessForm(newForm);
-                  }} placeholder="Paste Activation Code here" />
-                </div>
-              </div>
-
-              <div className="pt-4 space-y-3">
-                <button type="submit" className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all">
-                  Generate Business Code
-                </button>
-                <button 
-                  type="button" 
-                  onClick={handleActivateApp}
-                  className="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-green-500/20 active:scale-[0.98] transition-all"
-                >
-                  Activate App
-                </button>
-              </div>
-            </form>
-            )}
-          </div>
-        </div>
-      )}
+      <div className="mt-8 flex justify-center px-4">
+        <button
+          onClick={() => { setShowExistingCodeModal(true); setErrorMsg(''); setGeneratedExistingCode(''); setExistingEmail(''); setExistingPassword(''); }}
+          className="text-gray-500 hover:text-blue-600 font-bold text-sm bg-white border border-gray-200 shadow-sm py-3 px-6 rounded-xl hover:shadow-md transition-all active:scale-[0.98]"
+        >
+          Activate the existing business
+        </button>
+      </div>
     </div>
   );
 }

@@ -1,12 +1,29 @@
 import React, { useState } from 'react';
-import { ShieldAlert, Key, ArrowLeft } from 'lucide-react';
+import { ShieldAlert, Key, ArrowLeft, EyeOff } from 'lucide-react';
 import { useAppStore } from '../store/useStore';
+import { useNavigate } from 'react-router-dom';
 
 export function ActivationScreen({ onBack }: { onBack?: () => void }) {
   const [codeInput, setCodeInput] = useState('');
   const [error, setError] = useState('');
+  const [showAdminPin, setShowAdminPin] = useState(false);
+  const [adminPinInput, setAdminPinInput] = useState('');
+  
   const updateSettings = useAppStore(state => state.updateSettings);
   const logout = useAppStore(state => state.logout);
+  const verifyAdminPin = useAppStore(state => state.verifyAdminPin);
+  const navigate = useNavigate();
+
+  const handleAdminAccess = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (verifyAdminPin(adminPinInput)) {
+      navigate('/admin');
+    } else {
+      setError('Incorrect Admin PIN');
+      setShowAdminPin(false);
+      setAdminPinInput('');
+    }
+  };
 
   const handleBack = () => {
     if (onBack) {
@@ -21,62 +38,23 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
       const decoded = atob(codeInput.trim());
       const payload = JSON.parse(decoded);
       
-      // Calculate expiration
-      const duration = payload.t as string;
-      const ts = payload.ts as number;
-      const now = new Date(ts);
-
-      if (duration.startsWith('Daily')) {
-        // e.g., "Daily 12:00 PM"
-        const parts = duration.split(' ');
-        if (parts.length >= 3) {
-          const time = parts[1];
-          const amPm = parts[2];
-          const [hoursStr, minutesStr] = time.split(':');
-          let hours = parseInt(hoursStr, 10);
-          if (amPm === 'PM' && hours !== 12) hours += 12;
-          if (amPm === 'AM' && hours === 12) hours = 0;
-          
-          now.setDate(now.getDate() + 1); // Valid for 1 day
-          now.setHours(hours, parseInt(minutesStr, 10), 0, 0);
-        } else {
-          now.setDate(now.getDate() + 1);
-        }
-      } else if (duration.startsWith('Custom:')) {
-        // Custom: 2024-05-20 1:00 PM to 2024-05-30 1:00 PM
-        const toPartMatch = duration.match(/to\s+(\d{4}-\d{2}-\d{2})\s+(\d+):(\d+)\s+(AM|PM)/i);
-        if (toPartMatch) {
-          const dateStr = toPartMatch[1];
-          let hrs = parseInt(toPartMatch[2], 10);
-          const mins = parseInt(toPartMatch[3], 10);
-          const ampm = toPartMatch[4].toUpperCase();
-          if (ampm === 'PM' && hrs !== 12) hrs += 12;
-          if (ampm === 'AM' && hrs === 12) hrs = 0;
-          
-          const dt = new Date(`${dateStr}T00:00:00`);
-          dt.setHours(hrs, mins, 0, 0);
-          now.setTime(dt.getTime());
-        }
-      } else if (duration === '1 Month') now.setMonth(now.getMonth() + 1);
-      else if (duration === '3 Months') now.setMonth(now.getMonth() + 3);
-      else if (duration === '6 Months') now.setMonth(now.getMonth() + 6);
-      else if (duration === '1 Year') now.setFullYear(now.getFullYear() + 1);
-      else if (duration === 'Lifetime') now.setFullYear(now.getFullYear() + 100);
-      else {
-        setError('Invalid duration format.');
+      if (payload.codeExp && Date.now() > payload.codeExp) {
+        setError('This activation code has expired (30m limit). Please request a new one.');
         return;
       }
 
-      if (now.getTime() < Date.now()) {
-        setError('This activation code has already expired.');
+      if (payload.exp && Date.now() > payload.exp) {
+        setError('The subscription duration for this code is already in the past.');
         return;
       }
+
+      const expiresAt = payload.exp || new Date(payload.ts).getTime() + 30 * 24 * 60 * 60 * 1000; // fallback to 30 days if no exp
 
       localStorage.setItem('biz_activation_code', codeInput.trim());
       localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
       updateSettings({
         activationCode: codeInput.trim(),
-        activationExpiresAt: now.getTime(),
+        activationExpiresAt: expiresAt,
         planType: payload.p
       });
       setError('');
@@ -87,7 +65,51 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4 relative">
+      <button 
+        onClick={() => { setShowAdminPin(true); setError(''); }}
+        className="absolute top-6 right-6 text-gray-400 hover:text-blue-600 transition-colors bg-white p-2.5 rounded-xl shadow-sm border border-gray-100"
+        title="Admin settings"
+      >
+        <ShieldAlert size={20} />
+      </button>
+
+      {showAdminPin && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-xl relative animate-in fade-in zoom-in duration-200">
+            <button 
+              onClick={() => { setShowAdminPin(false); setAdminPinInput(''); }}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+            >
+              <EyeOff size={20} className="hidden" />
+              <div className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-xl leading-none">&times;</div>
+            </button>
+            <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mb-4">
+              <Key size={24} />
+            </div>
+            <h2 className="text-xl font-bold text-gray-900 mb-2">Admin Access</h2>
+            <p className="text-gray-500 text-sm mb-6">Enter PIN to access activation settings</p>
+            
+            <form onSubmit={handleAdminAccess}>
+              <input 
+                type="password" 
+                autoFocus
+                value={adminPinInput}
+                onChange={e => setAdminPinInput(e.target.value)}
+                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3.5 text-center text-xl tracking-widest outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 font-bold mb-4" 
+                placeholder="••••••"
+              />
+              <button
+                type="submit"
+                className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all"
+              >
+                Access
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-3xl shadow-xl w-full max-w-md p-8 border border-gray-100 relative">
         <button
           onClick={handleBack}

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { hashPin, verifyPin } from '../lib/auth';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { 
   Transaction, Product, Debt, Business, User, Attendance, DiscrepancyLog, Reminder, Target, DiscountRule, Supplier, Summary, AppSettings, Customer 
 } from '../types';
@@ -126,6 +127,9 @@ interface AppState {
   syncToCloud: () => Promise<boolean>;
   pullFromCloud: () => Promise<boolean>;
   joinBusiness: (businessId: string) => Promise<{ success: boolean; error?: string }>;
+  loginWithEmail: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signupWithEmail: (email: string, password: string, businessName: string, location?: string, district?: string, whatsapp?: string) => Promise<{ success: boolean; error?: string }>;
+  getBusinessCode: (email: string, password: string) => Promise<{ success: boolean; code?: string; error?: string }>;
 }
 
 export const useAppStore = create<AppState>()(
@@ -775,13 +779,7 @@ export const useAppStore = create<AppState>()(
       updateAdminPin: (adminPin) => set({ adminPin }),
       verifyAdminPin: (pin) => {
         const state = get();
-        if (pin === '202688') return true;
-        if (state.adminPin === pin) return true;
-        
-        // Also allow business owner pin
-        if (state.currentUser?.role === 'owner' && state.currentUser.pin === pin) return true;
-        
-        return false;
+        return state.adminPin === pin;
       },
       setRecoveryData: (d) => set(state => ({ ...state, ...d })),
       resetData: () => {
@@ -885,6 +883,219 @@ export const useAppStore = create<AppState>()(
           return { success: false, error: e.message || "Network error occurred." };
         }
         return { success: false, error: "Unknown error occurred." };
+      },
+      loginWithEmail: async (email: string, password: string) => {
+        try {
+          // Normalize inputs
+          const cleanEmail = email.trim();
+          const cleanPwd = password.trim();
+
+          const state = get();
+          
+          let user = state.users.find(u => u.name.toLowerCase() === cleanEmail.toLowerCase());
+
+          // If Supabase is configured, use it for Auth
+          if (isSupabaseConfigured()) {
+            const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password: cleanPwd
+            });
+            
+            if (authError) {
+               return { success: false, error: authError.message };
+            }
+            
+            // if successful, find user in our 'users' table using authData.user.id
+            if (authData?.user) {
+              const { data, error } = await supabase
+                .from('users')
+                .select('*')
+                .eq('id', authData.user.id)
+                .single();
+                
+              if (data && !error) {
+                 user = {
+                   id: data.id,
+                   name: data.name,
+                   role: data.role as any,
+                   pin: data.pin,
+                   businessIds: data.business_ids || []
+                 };
+              }
+            }
+          } else {
+             // Offline/No-Supabase mode
+             if (!user) {
+               return { success: false, error: "Invalid email." };
+             }
+             let isValid = false;
+             if (user.pin.startsWith('$2a$') || user.pin.startsWith('$2b$') || user.pin.startsWith('$2y$')) {
+               isValid = verifyPin(cleanPwd, user.pin);
+             } else {
+               isValid = user.pin === cleanPwd;
+             }
+             if (!isValid) {
+               return { success: false, error: "Incorrect password." };
+             }
+          }
+
+          if (!user) {
+            return { success: false, error: "User account not found." };
+          }
+
+          // We found the user & verified password. Now pull their businesses.
+          const safeBusinessIds = user.businessIds || [];
+          let activeBiz = state.businesses.find(b => safeBusinessIds.includes(b.id));
+
+          // If we are connected to cloud, pull latest data for these businesses
+          if (isSupabaseConfigured() && safeBusinessIds.length > 0) {
+            const pulledData = await pullAllFromSupabase(safeBusinessIds, user.id);
+            if (pulledData) {
+              set(prev => ({
+                businesses: mergeData(prev.businesses, pulledData.businesses),
+                users: mergeData([ ...prev.users.filter(u => u.id !== user!.id), user! ], pulledData.users),
+                products: mergeData(prev.products, pulledData.products),
+                transactions: mergeData(prev.transactions, pulledData.transactions),
+                debts: mergeData(prev.debts, pulledData.debts),
+                suppliers: mergeData(prev.suppliers, pulledData.suppliers),
+                customers: mergeData(prev.customers, pulledData.customers),
+                attendances: mergeData(prev.attendances, pulledData.attendances),
+                discrepancies: mergeData(prev.discrepancies, pulledData.discrepancies),
+                reminders: mergeData(prev.reminders, pulledData.reminders),
+                targets: mergeData(prev.targets, pulledData.targets),
+                discounts: mergeData(prev.discounts, pulledData.discounts),
+                settings: pulledData.settings || prev.settings,
+              }));
+              activeBiz = get().businesses.find(b => safeBusinessIds.includes(b.id));
+            }
+          } else if (!state.users.some(u => u.id === user!.id)) {
+            // Add user locally if pulled from cloud and not in local state
+            set(prev => ({ users: [...prev.users, user!] }));
+          }
+
+          if (!activeBiz && safeBusinessIds.length === 0) {
+            // Edge case: user has no business assigned
+            return { success: false, error: "This user has no assigned business." };
+          }
+
+          // Set active state
+          set({ currentUser: user, currentBusiness: activeBiz || null });
+          get().addAttendance(user.id);
+          get().logAction('LOGIN', 'user', user.id, `User ${user.name} logged in via Email`);
+
+          return { success: true };
+        } catch (e: any) {
+          console.error("Login with email failed:", e);
+          return { success: false, error: "An error occurred during login." };
+        }
+      },
+      getBusinessCode: async (email: string, password: string) => {
+        try {
+          const cleanEmail = email.trim();
+          const cleanPwd = password.trim();
+          const state = get();
+          let user = state.users.find(u => u.name.toLowerCase() === cleanEmail.toLowerCase());
+
+          if (isSupabaseConfigured()) {
+            const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password: cleanPwd
+            });
+            if (authError) return { success: false, error: authError.message };
+            
+            if (authData?.user) {
+              const { data, error } = await supabase
+                .from('users')
+                .select('*')
+                .eq('id', authData.user.id)
+                .single();
+              if (data && !error) {
+                 user = {
+                   id: data.id,
+                   name: data.name,
+                   role: data.role as any,
+                   pin: data.pin,
+                   businessIds: data.business_ids || []
+                 };
+              }
+              // Immediately sign out to not leave an orphan session
+              await supabase.auth.signOut();
+            }
+          } else {
+             if (!user) return { success: false, error: "Invalid email." };
+             let isValid = false;
+             if (user.pin.startsWith('$2a$') || user.pin.startsWith('$2b$') || user.pin.startsWith('$2y$')) {
+               isValid = verifyPin(cleanPwd, user.pin);
+             } else {
+               isValid = user.pin === cleanPwd;
+             }
+             if (!isValid) return { success: false, error: "Incorrect password." };
+          }
+
+          if (!user) return { success: false, error: "User account not found." };
+          
+          const safeBusinessIds = user.businessIds || [];
+          if (safeBusinessIds.length === 0) return { success: false, error: "This user has no assigned business." };
+
+          return { success: true, code: safeBusinessIds[0] };
+        } catch (e: any) {
+          console.error("Get business code failed:", e);
+          return { success: false, error: "An error occurred fetching the business code." };
+        }
+      },
+      signupWithEmail: async (email: string, password: string, businessName: string, location?: string, district?: string, whatsapp?: string) => {
+        try {
+          const cleanEmail = email.trim();
+          const cleanPwd = password.trim();
+          const cleanBizName = businessName.trim();
+          const cleanLocation = location?.trim();
+          const cleanDistrict = district?.trim();
+          const cleanWhatsapp = whatsapp?.trim();
+          
+          let userId = `OWN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
+          if (isSupabaseConfigured()) {
+            const { data, error } = await supabase.auth.signUp({
+              email: cleanEmail,
+              password: cleanPwd
+            });
+            if (error) {
+               return { success: false, error: error.message };
+            }
+            if (data?.user) {
+              userId = data.user.id;
+            }
+          }
+
+          // Generate the business code
+          const prefix = cleanBizName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 3).toUpperCase();
+          const randStr = Math.random().toString(36).substring(2, 8).toUpperCase();
+          const newBizId = (prefix + randStr).substring(0, 8).padEnd(8, 'X');
+
+          // Create owner user (email acts as name, password acts as pin)
+          get().addUser({
+            id: userId,
+            name: cleanEmail,
+            role: 'owner',
+            pin: cleanPwd, 
+            businessIds: [newBizId]
+          } as any);
+
+          // Create business
+          get().addBusiness({
+            id: newBizId,
+            name: cleanBizName,
+            ownerId: userId,
+            location: cleanLocation,
+            district: cleanDistrict,
+            whatsapp: cleanWhatsapp
+          });
+          
+          return { success: true };
+        } catch (e: any) {
+          console.error("Signup with email failed:", e);
+          return { success: false, error: e.message || "An error occurred during sign up." };
+        }
       }
     }),
     { name: 'bizincome-storage' }

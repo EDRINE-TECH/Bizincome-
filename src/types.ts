@@ -118,6 +118,7 @@ export interface Business {
   location?: string;
   district?: string;
   phone?: string;
+  whatsapp?: string;
   startingCapital?: number;
   logo?: string;
   appLogoWidth?: number;

@@ -13,7 +13,6 @@ import { Reports } from './screens/Reports';
 import { Debts } from './screens/Debts';
 import { Categories } from './screens/Categories';
 import { Settings } from './screens/Settings';
-import { UserManagement } from './screens/UserManagement';
 import { SaleScreen } from './screens/SaleScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { SetupScreen } from './screens/SetupScreen';
@@ -35,6 +34,7 @@ import { SystemFormulas } from './screens/SystemFormulas';
 import { DataManagement } from './screens/DataManagement';
 import { ProductPerformance } from './screens/ProductPerformance';
 import { ActivationScreen } from './screens/ActivationScreen';
+
 import { Layout } from './components/Layout';
 import { useAutoBackup } from './hooks/useAutoBackup';
 import { useRecurringExpenses } from './hooks/useRecurringExpenses';
@@ -83,7 +83,9 @@ function AppContent() {
   }
 
   if (!currentUser) {
-    return <LoginScreen />;
+    return (
+      <LoginScreen />
+    );
   }
 
   const isActivated = settings?.activationExpiresAt && settings.activationExpiresAt > Date.now();
@@ -92,7 +94,9 @@ function AppContent() {
   }
 
   if (!isActivated) {
-    return <ActivationScreen />;
+    return (
+      <ActivationScreen />
+    );
   }
 
   if (!currentBusiness) {
@@ -114,7 +118,6 @@ function AppContent() {
         <Route path="/reports" element={<Reports />} />
         <Route path="/debts" element={<Debts />} />
         <Route path="/categories" element={<Categories />} />
-        <Route path="/users" element={<UserManagement />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/setup" element={<SetupScreen />} />
         <Route path="/select-business" element={<SelectBusinessScreen />} />

@@ -106,6 +106,7 @@ export function AdminGenerator() {
       c: district,
       t: finalDuration,
       exp: expTimestamp,
+      codeExp: Date.now() + 30 * 60 * 1000, 
       mp: maxProducts !== '' ? parseInt(maxProducts, 10) : undefined,
       ts: Date.now()
     };
