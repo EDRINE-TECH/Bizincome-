@@ -1,8 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 
 import { useAppStore } from './store/useStore';
 import { cn } from './lib/utils';
+import { SplashScreen } from './components/SplashScreen';
 
 // Screens
 import { Dashboard } from './screens/Dashboard';
@@ -42,7 +43,9 @@ import { useAutoLogout } from './hooks/useAutoLogout';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 
 function AppContent() {
-  const { currentUser, currentBusiness, businesses, users, setupInitialData, setCurrentBusiness, login, settings } = useAppStore();
+  const { currentUser, currentBusiness, businesses, users, setupInitialData, setCurrentBusiness, login, settings, _hasHydrated } = useAppStore();
+  
+  const [showSplash, setShowSplash] = useState(true);
 
   useAutoBackup();
   useRecurringExpenses();
@@ -64,14 +67,21 @@ function AppContent() {
   useEffect(() => {
     if (!currentBusiness && businesses.length > 0) {
       setCurrentBusiness(businesses[0].id);
-    } else if (currentUser && businesses.length === 0) {
-      // Recovery for users stuck in Loading state due to wiped business data
-      useAppStore.getState().logout();
     }
   }, [businesses.length, currentBusiness, setCurrentBusiness, currentUser]);
 
   const location = useLocation();
+  const isSetupRoute = location.pathname === '/setup';
   const isFullPage = ['/admin', '/login'].includes(location.pathname);
+
+  if (!isFullPage && showSplash && !isSetupRoute) {
+    return <SplashScreen onComplete={() => setShowSplash(false)} isReady={_hasHydrated} />;
+  }
+
+  // Fallback if hydration takes slightly longer
+  if (!_hasHydrated) {
+    return <SplashScreen onComplete={() => setShowSplash(false)} isReady={false} />;
+  }
 
   if (isFullPage) {
     return (
@@ -97,6 +107,10 @@ function AppContent() {
     return (
       <ActivationScreen />
     );
+  }
+
+  if (businesses.length === 0) {
+    return <SetupScreen />;
   }
 
   if (!currentBusiness) {

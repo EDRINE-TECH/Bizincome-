@@ -8,30 +8,11 @@ export function useRealtimeSync() {
   useEffect(() => {
     if (!isSupabaseConfigured() || !currentUser) return;
 
-    let timeoutId: any;
-    
-    // Setting up the realtime channel
-    const channel = supabase
-      .channel('app-global-sync')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public' },
-        (payload) => {
-          console.log('[Realtime] Database change detected, pulling fresh data...', payload);
-          // Debounce the pull to avoid spamming the backend when many records sync
-          if (timeoutId) clearTimeout(timeoutId);
-          timeoutId = setTimeout(() => {
-             pullFromCloud();
-          }, 3000);
-        }
-      )
-      .subscribe((status) => {
-        console.log('[Realtime] Subscription status:', status);
-      });
+    // Disabled aggressive Realtime full-pull sync to prevent lag and infinite loops.
+    // Sync will happen on startup/login and can be triggered manually.
 
     return () => {
-      supabase.removeChannel(channel);
-      if (timeoutId) clearTimeout(timeoutId);
+      // Cleanup
     };
   }, [pullFromCloud, currentUser]);
 }

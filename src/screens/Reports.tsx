@@ -171,6 +171,9 @@ export function Reports() {
               pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
           }
           pdf.save('Report.pdf');
+        }).catch(err => {
+          console.error("PDF generation failed:", err);
+          alert("Failed to generate PDF. Make sure you are online if your logo is loaded from the cloud.");
         });
       }, 300);
     }

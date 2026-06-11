@@ -58,6 +58,7 @@ export function LoginScreen() {
   const [fpNewPassword, setFpNewPassword] = useState('');
   const [fpConfirmPassword, setFpConfirmPassword] = useState('');
   const [fpError, setFpError] = useState('');
+  const [showFpPasswords, setShowFpPasswords] = useState(false);
 
   const handleFpSendCode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -673,27 +674,41 @@ export function LoginScreen() {
               <form onSubmit={handleFpResetPassword}>
                 <p className="text-gray-500 text-sm mb-6 text-center">Set your new password.</p>
                 <div className="mb-4 space-y-4">
-                  <div>
+                  <div className="relative">
                     <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">New Password</label>
                     <input 
-                      type="password" 
+                      type={showFpPasswords ? "text" : "password"} 
                       value={fpNewPassword}
                       onChange={e => setFpNewPassword(e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-blue-500 text-sm" 
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 pr-10 outline-none focus:border-blue-500 text-sm" 
                       placeholder="••••••••"
                       required
                     />
+                    <button 
+                      type="button" 
+                      onClick={() => setShowFpPasswords(!showFpPasswords)}
+                      className="absolute right-4 top-9 text-gray-400 hover:text-gray-600"
+                    >
+                      {showFpPasswords ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
                   </div>
-                  <div>
+                  <div className="relative">
                     <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Confirm Password</label>
                     <input 
-                      type="password" 
+                      type={showFpPasswords ? "text" : "password"} 
                       value={fpConfirmPassword}
                       onChange={e => setFpConfirmPassword(e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-blue-500 text-sm" 
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 pr-10 outline-none focus:border-blue-500 text-sm" 
                       placeholder="••••••••"
                       required
                     />
+                    <button 
+                      type="button" 
+                      onClick={() => setShowFpPasswords(!showFpPasswords)}
+                      className="absolute right-4 top-9 text-gray-400 hover:text-gray-600"
+                    >
+                      {showFpPasswords ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
                   </div>
                 </div>
                 <button

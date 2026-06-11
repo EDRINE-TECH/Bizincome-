@@ -110,6 +110,9 @@ export function Settings() {
           if (url) {
             setBusinessForm(prev => ({ ...prev, logo: url }));
           }
+        }).catch(err => {
+          console.error("Logo upload failed", err);
+          alert("Failed to upload logo: " + (err.message || 'Network error'));
         });
       } else {
         const reader = new FileReader();
@@ -223,14 +226,6 @@ export function Settings() {
            </div>
            
            <div className="space-y-5">
-              <div>
-                <label className="block text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">BUSINESS ID (FOR SYNCING DEVICES)</label>
-                <div className="flex gap-2 relative">
-                  <input type="text" readOnly className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3.5 text-[15px] text-gray-900 dark:text-white outline-none font-mono tracking-wider overflow-hidden text-ellipsis" value={currentBusiness?.id || ''} />
-                  <button onClick={() => { navigator.clipboard.writeText(currentBusiness?.id || ''); alert('Business ID copied!'); }} className="bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-3.5 px-6 rounded-xl transition-colors whitespace-nowrap">Copy</button>
-                </div>
-                <p className="text-xs text-gray-400 mt-2">Share this value to an employee's phone during setup to link their device to your business.</p>
-              </div>
               
               <div>
                 <label className="block text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">BUSINESS NAME</label>
@@ -433,58 +428,6 @@ export function Settings() {
               <span className="text-[11px] uppercase tracking-widest">Dark</span>
             </button>
           </div>
-        </div>
-      </MenuItem>
-
-      <MenuItem isExpanded={expandedSection === "security"} onToggle={toggleSection} id="security" icon={Lock} title="Security">
-        <div className="space-y-4 pt-3">
-          {!isChangingPin ? (
-            <button 
-              onClick={() => setIsChangingPin(true)}
-              className="text-sm text-blue-600 dark:text-blue-400 font-bold hover:underline"
-            >
-              Change Password
-            </button>
-          ) : (
-            <div className="space-y-3 pt-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">New Password</label>
-              <input 
-                type="password" 
-                value={newPin}
-                onChange={(e) => setNewPin(e.target.value)}
-                placeholder="Enter new password"
-                className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3 text-[15px] text-gray-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all font-mono"
-              />
-              <div className="flex gap-2">
-                <button 
-                  onClick={() => {
-                    if (newPin.trim() === '') {
-                      alert('Password cannot be empty');
-                      return;
-                    }
-                    if (currentUser) {
-                      updateUser(currentUser.id, { pin: newPin });
-                      setIsChangingPin(false);
-                      setNewPin('');
-                    }
-                  }}
-                  disabled={!newPin}
-                  className="px-4 py-2 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 disabled:opacity-50 transition-colors"
-                >
-                  Save New Password
-                </button>
-                <button 
-                  onClick={() => {
-                    setIsChangingPin(false);
-                    setNewPin('');
-                  }}
-                  className="px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-sm font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </MenuItem>
 

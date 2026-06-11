@@ -25,6 +25,8 @@ const mergeData = (local: any[], remote: any[]) => {
 };
 
 interface AppState {
+  _hasHydrated: boolean;
+  setHasHydrated: (state: boolean) => void;
   transactions: Transaction[];
   products: Product[];
   debts: Debt[];
@@ -135,6 +137,8 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
+      _hasHydrated: false,
+      setHasHydrated: (state) => set({ _hasHydrated: state }),
       transactions: [],
       products: [],
       debts: [],
@@ -894,36 +898,47 @@ export const useAppStore = create<AppState>()(
           
           let user = state.users.find(u => u.name.toLowerCase() === cleanEmail.toLowerCase());
 
+          let authSuccess = false;
+
           // If Supabase is configured, use it for Auth
           if (isSupabaseConfigured()) {
-            const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-              email: cleanEmail,
-              password: cleanPwd
-            });
-            
-            if (authError) {
-               return { success: false, error: authError.message };
-            }
-            
-            // if successful, find user in our 'users' table using authData.user.id
-            if (authData?.user) {
-              const { data, error } = await supabase
-                .from('users')
-                .select('*')
-                .eq('id', authData.user.id)
-                .single();
-                
-              if (data && !error) {
-                 user = {
-                   id: data.id,
-                   name: data.name,
-                   role: data.role as any,
-                   pin: data.pin,
-                   businessIds: data.business_ids || []
-                 };
+            try {
+              const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+                email: cleanEmail,
+                password: cleanPwd
+              });
+              
+              if (authError) {
+                 if (authError.message.includes("Failed to fetch") || authError.message.includes("Network")) {
+                    console.warn("Network error, falling back to local auth.");
+                 } else {
+                    return { success: false, error: authError.message };
+                 }
+              } else if (authData?.user) {
+                authSuccess = true;
+                // if successful, find user in our 'users' table using authData.user.id
+                const { data, error } = await supabase
+                  .from('users')
+                  .select('*')
+                  .eq('id', authData.user.id)
+                  .single();
+                  
+                if (data && !error) {
+                   user = {
+                     id: data.id,
+                     name: data.name,
+                     role: data.role as any,
+                     pin: data.pin,
+                     businessIds: data.business_ids || []
+                   };
+                }
               }
+            } catch (e: any) {
+               console.warn("Exception during Supabase auth:", e);
             }
-          } else {
+          }
+          
+          if (!authSuccess) {
              // Offline/No-Supabase mode
              if (!user) {
                return { success: false, error: "Invalid email." };
@@ -949,23 +964,36 @@ export const useAppStore = create<AppState>()(
 
           // If we are connected to cloud, pull latest data for these businesses
           if (isSupabaseConfigured() && safeBusinessIds.length > 0) {
-            const pulledData = await pullAllFromSupabase(safeBusinessIds, user.id);
-            if (pulledData) {
-              set(prev => ({
-                businesses: mergeData(prev.businesses, pulledData.businesses),
-                users: mergeData([ ...prev.users.filter(u => u.id !== user!.id), user! ], pulledData.users),
-                products: mergeData(prev.products, pulledData.products),
-                transactions: mergeData(prev.transactions, pulledData.transactions),
-                debts: mergeData(prev.debts, pulledData.debts),
-                suppliers: mergeData(prev.suppliers, pulledData.suppliers),
-                customers: mergeData(prev.customers, pulledData.customers),
-                attendances: mergeData(prev.attendances, pulledData.attendances),
-                discrepancies: mergeData(prev.discrepancies, pulledData.discrepancies),
-                reminders: mergeData(prev.reminders, pulledData.reminders),
-                targets: mergeData(prev.targets, pulledData.targets),
-                discounts: mergeData(prev.discounts, pulledData.discounts),
-                settings: pulledData.settings || prev.settings,
-              }));
+            const pullPromise = pullAllFromSupabase(safeBusinessIds, user.id).then(pulledData => {
+              if (pulledData) {
+                set(prev => ({
+                  businesses: mergeData(prev.businesses, pulledData.businesses),
+                  users: mergeData([ ...prev.users.filter(u => u.id !== user!.id), user! ], pulledData.users),
+                  products: mergeData(prev.products, pulledData.products),
+                  transactions: mergeData(prev.transactions, pulledData.transactions),
+                  debts: mergeData(prev.debts, pulledData.debts),
+                  suppliers: mergeData(prev.suppliers, pulledData.suppliers),
+                  customers: mergeData(prev.customers, pulledData.customers),
+                  attendances: mergeData(prev.attendances, pulledData.attendances),
+                  discrepancies: mergeData(prev.discrepancies, pulledData.discrepancies),
+                  reminders: mergeData(prev.reminders, pulledData.reminders),
+                  targets: mergeData(prev.targets, pulledData.targets),
+                  discounts: mergeData(prev.discounts, pulledData.discounts),
+                  settings: pulledData.settings || prev.settings,
+                }));
+                // Set active business if it was missing before the pull finished
+                const newActiveBiz = get().businesses.find(b => safeBusinessIds.includes(b.id));
+                if (!get().currentBusiness && newActiveBiz) {
+                  set({ currentBusiness: newActiveBiz });
+                }
+              }
+            }).catch(err => {
+              console.error("Background pull failed:", err);
+            });
+
+            // Block login completion ONLY if we don't have the active business locally
+            if (!activeBiz) {
+              await pullPromise;
               activeBiz = get().businesses.find(b => safeBusinessIds.includes(b.id));
             }
           } else if (!state.users.some(u => u.id === user!.id)) {
@@ -996,32 +1024,45 @@ export const useAppStore = create<AppState>()(
           const state = get();
           let user = state.users.find(u => u.name.toLowerCase() === cleanEmail.toLowerCase());
 
+          let authSuccess = false;
           if (isSupabaseConfigured()) {
-            const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-              email: cleanEmail,
-              password: cleanPwd
-            });
-            if (authError) return { success: false, error: authError.message };
-            
-            if (authData?.user) {
-              const { data, error } = await supabase
-                .from('users')
-                .select('*')
-                .eq('id', authData.user.id)
-                .single();
-              if (data && !error) {
-                 user = {
-                   id: data.id,
-                   name: data.name,
-                   role: data.role as any,
-                   pin: data.pin,
-                   businessIds: data.business_ids || []
-                 };
+            try {
+              const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+                email: cleanEmail,
+                password: cleanPwd
+              });
+              
+              if (authError) {
+                 if (authError.message.includes("Failed to fetch") || authError.message.includes("Network")) {
+                    console.warn("Network error, falling back to local auth.");
+                 } else {
+                    return { success: false, error: authError.message };
+                 }
+              } else if (authData?.user) {
+                authSuccess = true;
+                const { data, error } = await supabase
+                  .from('users')
+                  .select('*')
+                  .eq('id', authData.user.id)
+                  .single();
+                if (data && !error) {
+                   user = {
+                     id: data.id,
+                     name: data.name,
+                     role: data.role as any,
+                     pin: data.pin,
+                     businessIds: data.business_ids || []
+                   };
+                }
+                // Immediately sign out to not leave an orphan session
+                await supabase.auth.signOut();
               }
-              // Immediately sign out to not leave an orphan session
-              await supabase.auth.signOut();
+            } catch (e: any) {
+               console.warn("Exception during Supabase auth:", e);
             }
-          } else {
+          }
+          
+          if (!authSuccess) {
              if (!user) return { success: false, error: "Invalid email." };
              let isValid = false;
              if (user.pin.startsWith('$2a$') || user.pin.startsWith('$2b$') || user.pin.startsWith('$2y$')) {
@@ -1055,15 +1096,22 @@ export const useAppStore = create<AppState>()(
           let userId = `OWN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
           if (isSupabaseConfigured()) {
-            const { data, error } = await supabase.auth.signUp({
-              email: cleanEmail,
-              password: cleanPwd
-            });
-            if (error) {
-               return { success: false, error: error.message };
-            }
-            if (data?.user) {
-              userId = data.user.id;
+            try {
+              const { data, error } = await supabase.auth.signUp({
+                email: cleanEmail,
+                password: cleanPwd
+              });
+              if (error) {
+                 if (error.message.includes("Failed to fetch") || error.message.includes("Network")) {
+                    console.warn("Network error during signup, creating account locally only.");
+                 } else {
+                    return { success: false, error: error.message };
+                 }
+              } else if (data?.user) {
+                userId = data.user.id;
+              }
+            } catch (e: any) {
+               console.warn("Exception during Supabase signup:", e);
             }
           }
 
@@ -1098,6 +1146,11 @@ export const useAppStore = create<AppState>()(
         }
       }
     }),
-    { name: 'bizincome-storage' }
+    { 
+      name: 'bizincome-storage',
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      }
+    }
   )
 );

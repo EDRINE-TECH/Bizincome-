@@ -16,12 +16,13 @@ import {
 } from 'lucide-react';
 import { format, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, subDays } from 'date-fns';
 
-type FilterType = 'Today' | 'Week' | 'Month' | 'Year';
+type FilterType = 'Today' | 'Week' | 'Month' | 'Year' | 'Custom';
 
 export function Dashboard() {
   const navigate = useNavigate();
   const { transactions, products, currentUser, debts, currentBusiness, settings, targets } = useAppStore();
   const [filterType, setFilterType] = useState<FilterType>('Today');
+  const [customDate, setCustomDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
   const [txTab, setTxTab] = useState<'All' | 'Sales' | 'Expenses'>('All');
 
   useEffect(() => {
@@ -50,10 +51,17 @@ export function Dashboard() {
         return { start: startOfMonth(now), end: endOfMonth(now) };
       case 'Year':
         return { start: startOfYear(now), end: endOfYear(now) };
+      case 'Custom': {
+        const selected = new Date(customDate);
+        if (isNaN(selected.getTime())) {
+           return { start: startOfDay(now), end: endOfDay(now) };
+        }
+        return { start: startOfDay(selected), end: endOfDay(selected) };
+      }
       default:
         return { start: startOfDay(now), end: endOfDay(now) };
     }
-  }, [filterType]);
+  }, [filterType, customDate]);
   
   const filteredTransactions = useMemo(() => {
     return activeTransactions.filter(t => {
@@ -254,24 +262,39 @@ export function Dashboard() {
 
   return (
     <div className="pb-10 pt-2 space-y-6">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="text-3xl font-black text-gray-900 tracking-tight">Overview</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Welcome back,<br/>{currentUser?.name || 'John'}</p>
+      <div className="flex flex-col gap-4 mb-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-black text-gray-900 tracking-tight">Overview</h1>
+            <p className="text-gray-500 text-sm mt-0.5">Welcome back,<br/>{currentUser?.name || 'John'}</p>
+          </div>
         </div>
-        <div className="flex bg-white rounded-xl shadow-sm border border-gray-100 p-1 divide-x divide-gray-50">
-          {(['Today', 'Week', 'Month', 'Year'] as FilterType[]).map(tab => (
-            <button 
-              key={tab}
-              onClick={() => setFilterType(tab)}
-              className={cn(
-                "px-3 py-1.5 text-sm font-medium transition-all rounded-lg",
-                filterType === tab ? "text-blue-600 bg-blue-50" : "text-gray-500 hover:text-gray-900 hover:bg-gray-50"
-              )}
-            >
-              {tab}
-            </button>
-          ))}
+        <div className="flex flex-col gap-2">
+          <div className="flex bg-white rounded-xl shadow-sm border border-gray-100 p-1 divide-x divide-gray-50 max-w-full overflow-x-auto no-scrollbar">
+            {(['Today', 'Week', 'Month', 'Year', 'Custom'] as FilterType[]).map(tab => (
+              <button 
+                key={tab}
+                onClick={() => setFilterType(tab)}
+                className={cn(
+                  "px-3 py-1.5 text-sm font-medium transition-all rounded-lg whitespace-nowrap flex-1",
+                  filterType === tab ? "text-blue-600 bg-blue-50" : "text-gray-500 hover:text-gray-900 hover:bg-gray-50"
+                )}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+          {filterType === 'Custom' && (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-3 animate-in slide-in-from-top-2 duration-200">
+               <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">Select Date</label>
+               <input 
+                 type="date" 
+                 value={customDate}
+                 onChange={e => setCustomDate(e.target.value)}
+                 className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 text-sm outline-none focus:border-blue-500" 
+               />
+            </div>
+          )}
         </div>
       </div>
 
@@ -394,7 +417,7 @@ export function Dashboard() {
           </div>
         </div>
         <p className="text-white text-[11px] font-bold uppercase tracking-[0.2em] mb-2 opacity-90">
-          {filterType === 'Today' ? 'TODAYS TOTAL SALES' : `${filterType.toUpperCase()}S TOTAL SALES`}
+          {filterType === 'Today' ? 'TODAYS TOTAL SALES' : filterType === 'Custom' ? 'CUSTOM TOTAL SALES' : `${filterType.toUpperCase()}S TOTAL SALES`}
         </p>
         <div className="flex items-baseline gap-1.5 mb-5">
           <span className="text-xl font-bold opacity-90 mr-1">UGX</span>

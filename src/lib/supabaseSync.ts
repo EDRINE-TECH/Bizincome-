@@ -195,7 +195,7 @@ export async function liveSyncDelete(storeKey: string, id: string): Promise<void
   if (storeKey === 'transactions') {
     const txTables = ['sales', 'expenses', 'returns_inwards', 'returns_outwards'];
     for (const tbl of txTables) {
-      supabase.from(tbl).delete().eq('id', id).then(() => {}); // silent fallback
+      Promise.resolve(supabase.from(tbl).delete().eq('id', id)).catch((err: any) => console.warn('liveSyncDelete unhandled err:', err)); 
     }
     return;
   }
@@ -234,9 +234,9 @@ export async function liveSyncBulkUpsert(storeKey: string, records: any[]): Prom
     for (const [tbl, recs] of Object.entries(grouped)) {
       if (!recs.length) continue;
       const dbRecs = recs.map(r => toDbRecord(storeKey, r));
-      supabase.from(tbl).upsert(dbRecs).then(({ error }) => {
+      Promise.resolve(supabase.from(tbl).upsert(dbRecs)).then(({ error }) => {
         if (error) console.error(`Bulk upsert error [${tbl}]:`, error);
-      });
+      }).catch((err: any) => console.warn('liveSyncBulkUpsert unhandled err:', err));
     }
     return;
   }
@@ -331,7 +331,8 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
 
     if (bErr) {
       console.error("Supabase fetch businesses error:", bErr);
-      throw new Error(bErr.message || "Failed to fetch business data");
+      const msg = bErr.message || "Failed to fetch business data";
+      throw new Error(msg.includes("Failed to fetch") ? "Network error: Unable to connect to the cloud database. Please check your internet connection." : msg);
     }
 
     if (bData) {
