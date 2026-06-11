@@ -19,9 +19,10 @@
       ]
     }
   ],
+  "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/|favicon\\.ico|icon\\.svg|manifest\\.json|sw\\.js|workbox-.*\\.js|pwa-.*|apple-touch).*)$",
       "destination": "/index.html"
     }
   ]
