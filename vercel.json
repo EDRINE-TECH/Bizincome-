@@ -22,7 +22,7 @@
   "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/((?!assets/|favicon\\.ico|icon\\.svg|manifest\\.json|sw\\.js|workbox-.*\\.js|pwa-.*|apple-touch).*)$",
+      "source": "/((?!.*\\.[a-zA-Z0-9]{2,4}$).*)",
       "destination": "/index.html"
     }
   ]
