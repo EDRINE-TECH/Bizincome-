@@ -41,6 +41,7 @@ import { useAutoBackup } from './hooks/useAutoBackup';
 import { useRecurringExpenses } from './hooks/useRecurringExpenses';
 import { useAutoLogout } from './hooks/useAutoLogout';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 function AppContent() {
   const { currentUser, currentBusiness, businesses, users, setupInitialData, setCurrentBusiness, login, settings, _hasHydrated } = useAppStore();
@@ -169,6 +170,7 @@ function App() {
   return (
     <Router>
       <AppContent />
+      <OfflineIndicator />
     </Router>
   );
 }
