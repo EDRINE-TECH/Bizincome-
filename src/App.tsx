@@ -42,6 +42,7 @@ import { useRecurringExpenses } from './hooks/useRecurringExpenses';
 import { useAutoLogout } from './hooks/useAutoLogout';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { InstallPWA } from './components/InstallPWA';
 
 function AppContent() {
   const { currentUser, currentBusiness, businesses, users, setupInitialData, setCurrentBusiness, login, settings, _hasHydrated } = useAppStore();
@@ -171,6 +172,7 @@ function App() {
     <Router>
       <AppContent />
       <OfflineIndicator />
+      <InstallPWA />
     </Router>
   );
 }
