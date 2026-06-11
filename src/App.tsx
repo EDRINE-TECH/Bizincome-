@@ -65,10 +65,10 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (!currentBusiness && businesses.length > 0) {
+    if (!currentBusiness && (businesses?.length || 0) > 0) {
       setCurrentBusiness(businesses[0].id);
     }
-  }, [businesses.length, currentBusiness, setCurrentBusiness, currentUser]);
+  }, [(businesses?.length || 0), currentBusiness, setCurrentBusiness, currentUser]);
 
   const location = useLocation();
   const isSetupRoute = location.pathname === '/setup';
@@ -109,7 +109,7 @@ function AppContent() {
     );
   }
 
-  if (businesses.length === 0) {
+  if ((businesses?.length || 0) === 0) {
     return <SetupScreen />;
   }
 

@@ -406,7 +406,7 @@ export function LoginScreen() {
                         type={showExistingPassword ? "text" : "password"} 
                         value={existingPassword}
                         onChange={e => setExistingPassword(e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors" 
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-lg tracking-widest font-bold outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10" 
                         placeholder="Password"
                       />
                       <button 
@@ -680,7 +680,7 @@ export function LoginScreen() {
                       type={showFpPasswords ? "text" : "password"} 
                       value={fpNewPassword}
                       onChange={e => setFpNewPassword(e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 pr-10 outline-none focus:border-blue-500 text-sm" 
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 pr-10 outline-none focus:border-blue-500 text-lg tracking-widest font-bold" 
                       placeholder="••••••••"
                       required
                     />
@@ -698,7 +698,7 @@ export function LoginScreen() {
                       type={showFpPasswords ? "text" : "password"} 
                       value={fpConfirmPassword}
                       onChange={e => setFpConfirmPassword(e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 pr-10 outline-none focus:border-blue-500 text-sm" 
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 pr-10 outline-none focus:border-blue-500 text-lg tracking-widest font-bold" 
                       placeholder="••••••••"
                       required
                     />
@@ -784,7 +784,7 @@ export function LoginScreen() {
                   type={showPassword ? "text" : "password"} 
                   value={loginPassword}
                   onChange={e => setLoginPassword(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-lg tracking-widest font-bold outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10" 
                   placeholder="••••••••"
                 />
                 <button 
@@ -850,7 +850,7 @@ export function LoginScreen() {
                   type={showPassword ? "text" : "password"} 
                   value={signupPassword}
                   onChange={e => setSignupPassword(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-lg tracking-widest font-bold outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10" 
                   placeholder="Create a strong password"
                 />
                 <button 

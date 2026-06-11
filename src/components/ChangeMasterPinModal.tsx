@@ -110,7 +110,7 @@ export function ChangeMasterPinModal({ onClose }: ChangeMasterPinModalProps) {
                     placeholder="NEW PIN"
                     value={newPin}
                     onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    className="w-full px-4 py-[14px] bg-white border border-gray-200 rounded-xl text-[13px] placeholder-gray-400 focus:outline-none focus:border-blue-500 transition-colors uppercase tracking-[0.2em] font-medium text-gray-800"
+                    className="w-full px-4 py-[14px] bg-white border border-gray-200 rounded-xl text-xl tracking-widest font-bold placeholder-gray-400 focus:outline-none focus:border-blue-500 transition-colors text-center text-gray-800"
                     maxLength={6}
                     pattern="[0-9]*"
                     inputMode="numeric"

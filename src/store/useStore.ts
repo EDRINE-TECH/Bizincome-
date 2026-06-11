@@ -173,8 +173,8 @@ export const useAppStore = create<AppState>()(
 
       recoverAdminUser: () => {
         set(state => {
-           if (state.users.length > 0) return state;
-           const bId = state.businesses.length > 0 ? state.businesses[0].id : crypto.randomUUID();
+           if ((state.users?.length || 0) > 0) return state;
+           const bId = state.businesses?.length > 0 ? state.businesses[0].id : crypto.randomUUID();
            const u: User = { id: 'OWNER001', name: 'Admin', role: 'owner', pin: hashPin('1234'), businessIds: [bId] };
            liveSyncUpsert('users', u);
            return { users: [u] };

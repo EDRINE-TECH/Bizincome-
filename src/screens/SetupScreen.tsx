@@ -224,7 +224,7 @@ export function SetupScreen() {
                         pattern="\d{4}"
                         value={pin}
                         onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                        className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none tracking-widest font-mono text-center"
+                        className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-2xl tracking-widest font-mono font-bold text-center"
                         placeholder="••••"
                       />
                     </div>
@@ -238,7 +238,7 @@ export function SetupScreen() {
                       pattern="\d{4}"
                       value={confirmPin}
                       onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
-                      className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none tracking-widest font-mono text-center"
+                      className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-2xl tracking-widest font-mono font-bold text-center"
                       placeholder="••••"
                     />
                   </div>
