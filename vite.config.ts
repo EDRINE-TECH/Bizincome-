@@ -32,25 +32,25 @@ export default defineConfig({
         id: '/',
         icons: [
           {
-            src: 'pwa-64x64.png',
+            src: '/pwa-64x64.png',
             sizes: '64x64',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: 'pwa-192x192.png',
+            src: '/pwa-192x192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: 'pwa-512x512.png',
+            src: '/pwa-512x512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: 'maskable-icon-512x512.png',
+            src: '/maskable-icon-512x512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable'
@@ -58,14 +58,14 @@ export default defineConfig({
         ],
         screenshots: [
           {
-            src: 'screenshot-desktop.jpg',
+            src: '/screenshot-desktop.jpg',
             sizes: '1280x720',
             type: 'image/jpeg',
             form_factor: 'wide',
             label: 'Bizincome Desktop Dashboard'
           },
           {
-            src: 'screenshot-mobile.jpg',
+            src: '/screenshot-mobile.jpg',
             sizes: '720x1280',
             type: 'image/jpeg',
             form_factor: 'narrow',
