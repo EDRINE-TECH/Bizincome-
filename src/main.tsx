@@ -5,7 +5,7 @@ import './index.css';
 
 // Register standard PWA service worker with offline support and autoUpdate
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
+  const registerSW = () => {
     navigator.serviceWorker.register('/sw.js')
       .then((registration) => {
         console.log('Bizincome Service Worker registered successfully:', registration.scope);
@@ -30,7 +30,13 @@ if ('serviceWorker' in navigator) {
       .catch((error) => {
         console.error('Bizincome Service Worker registration failed:', error);
       });
-  });
+  };
+
+  if (document.readyState === 'complete') {
+    registerSW();
+  } else {
+    window.addEventListener('load', registerSW);
+  }
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
