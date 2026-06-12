@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bizincome-cache-v1';
+const CACHE_NAME = 'bizincome-cache-v2';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -13,7 +13,9 @@ const ASSETS_TO_CACHE = [
   '/icon-384x384.png',
   '/icon-512x512.png',
   '/maskable-icon-192x192.png',
-  '/maskable-icon-512x512.png'
+  '/maskable-icon-512x512.png',
+  '/screenshot-desktop.png',
+  '/screenshot-mobile.png'
 ];
 
 // Inline elegant offline page content
