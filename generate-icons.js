@@ -109,6 +109,21 @@ async function generateAll() {
       .png()
       .toFile(mobilePath);
 
+    // 4. Update Service Worker Cache Name dynamically with timestamp
+    const swPath = path.join(PUBLIC_DIR, 'sw.js');
+    if (fs.existsSync(swPath)) {
+      let content = fs.readFileSync(swPath, 'utf8');
+      const timestamp = Date.now();
+      const updatedContent = content.replace(
+        /const CACHE_NAME = ['"][a-zA-Z0-9_-]+['"];/,
+        `const CACHE_NAME = 'bizincome-cache-v${timestamp}';`
+      );
+      fs.writeFileSync(swPath, updatedContent, 'utf8');
+      console.log(`⚡ Service Worker CACHE_NAME successfully updated dynamically to version: v${timestamp}`);
+    } else {
+      console.warn('⚠️ sw.js not found in public directory, skipping cache version update.');
+    }
+
     console.log('✅ PWA asset generation complete and successful!');
   } catch (error) {
     console.error('❌ Failed to generate PWA assets:', error);

@@ -1,4 +1,5 @@
-const CACHE_NAME = 'bizincome-cache-v12';
+const CACHE_NAME = 'bizincome-cache-v1781298231865';
+
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -18,8 +19,8 @@ const ASSETS_TO_CACHE = [
   '/screenshot-mobile.png'
 ];
 
-// Inline elegant offline page content
-const OFFLINE_HTML = `
+// Offline emergency fallback shell
+const OFFLINE_SHELL_HTML = `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -28,9 +29,9 @@ const OFFLINE_HTML = `
     <title>Bizincome - Offline Mode</title>
     <style>
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: #ffffff;
-            color: #000000;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #0f172a;
+            color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -42,93 +43,99 @@ const OFFLINE_HTML = `
         }
         .container {
             max-width: 450px;
-            padding: 30px;
-            background: #fafafa;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-            border: 1px solid #eaeaea;
+            padding: 32px;
+            background: #1e293b;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3), 0 8px 10px -6px rgba(0,0,0,0.3);
+            border: 1px solid #334155;
         }
         .icon {
-            font-size: 48px;
-            margin-bottom: 16px;
+            font-size: 56px;
+            margin-bottom: 20px;
         }
         h1 {
             font-size: 24px;
             margin-bottom: 12px;
-            font-weight: 600;
+            font-weight: 700;
+            color: #f8fafc;
         }
         p {
             font-size: 15px;
-            color: #666666;
-            line-height: 1.5;
+            color: #94a3b8;
+            line-height: 1.6;
             margin-bottom: 24px;
         }
         .btn {
             display: inline-block;
-            background-color: #000000;
+            background-color: #2563eb;
             color: #ffffff;
-            padding: 12px 24px;
+            padding: 12px 28px;
             font-size: 14px;
-            font-weight: 500;
+            font-weight: 600;
             text-decoration: none;
-            border-radius: 6px;
-            transition: background-color 0.2s;
+            border-radius: 8px;
+            transition: background-color 0.15s;
         }
         .btn:hover {
-            background-color: #333333;
+            background-color: #1d4ed8;
         }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="icon">🔌</div>
-        <h1>You are Offline</h1>
-        <p>It looks like you don't have an active internet connection. Bizincome's offline mode keeps previously visited pages and transactions loaded, but some database operations require sync.</p>
-        <a href="javascript:window.location.reload();" class="btn">Retry Connection</a>
+        <h1>Offline Connection Required</h1>
+        <p>You are currently offline and this page is not cached yet. Please reconnect to the internet to load Bizincome's local workspace database.</p>
+        <a href="javascript:window.location.reload();" class="btn">Retry Loading</a>
     </div>
 </body>
 </html>
 `;
 
-// Install Stage
+// Install stage: Pack core layout elements instantly
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[Service Worker] Caching core assets...');
-      return cache.addAll(ASSETS_TO_CACHE);
+      console.log('[Service Worker] Precaching initial layout requirements...');
+      // Use cache.addAll with a map/catch to prevent a single missing asset from breaking the whole install
+      return Promise.all(
+        ASSETS_TO_CACHE.map((url) => {
+          return cache.add(url).catch((err) => {
+            console.warn(`[Service Worker] Failed to seed cache for: ${url}`, err);
+          });
+        })
+      );
     }).then(() => {
       return self.skipWaiting();
     })
   );
 });
 
-// Activate Stage
+// Activate stage: Dynamic cache cleanup of previous deployments
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
+    caches.keys().then((allCacheNames) => {
       return Promise.all(
-        cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
-            console.log('[Service Worker] Clearing old cache:', cache);
-            return caches.delete(cache);
+        allCacheNames.map((cacheName) => {
+          if (cacheName !== CACHE_NAME) {
+            console.log('[Service Worker] Cleaning deprecated cache:', cacheName);
+            return caches.delete(cacheName);
           }
         })
       );
     }).then(() => {
+      // Force immediate active control of running clients without needing pages reload
       return self.clients.claim();
     })
   );
 });
 
-// Fetch Interception Strategy
+// Interception and caching flow
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // Skip caching for:
-  // 1. Non-GET requests
-  // 2. Database/API sync requests (e.g., Supabase endpoints)
-  // 3. Browser extension assets or other external non-http protocols
+  // Bypass service worker for integrations, state synchronization, and dynamic cloud services
   if (
     request.method !== 'GET' ||
     !url.protocol.startsWith('http') ||
@@ -136,56 +143,116 @@ self.addEventListener('fetch', (event) => {
     url.pathname.includes('/api/') ||
     url.hostname.includes('cloudinary.com')
   ) {
-    // Network-only for dynamic database synchronizations and API calls
+    return; // Let browser make direct network request
+  }
+
+  // 1. Navigation / Document Requests (like /, /sales, /inventory, etc.)
+  // Strategy: Network-First with direct Cache fallback to '/index.html'
+  const isNavigation = request.mode === 'navigate' || 
+                       (request.headers.get('accept') && request.headers.get('accept').includes('text/html'));
+
+  if (isNavigation) {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              // Cache standard index containers for offline recovery
+              cache.put('/', responseToCache.clone());
+              cache.put('/index.html', responseToCache);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          // If offline or connection fails, instantly return cached SPA index.html
+          return caches.match('/index.html').then((cachedIndex) => {
+            if (cachedIndex) {
+              return cachedIndex;
+            }
+            return caches.match('/').then((cachedRoot) => {
+              if (cachedRoot) {
+                return cachedRoot;
+              }
+              // Emergency fallback Response if indexing has never completed offline
+              return new Response(OFFLINE_SHELL_HTML, {
+                status: 200,
+                headers: { 'Content-Type': 'text/html; charset=utf-8' }
+              });
+            });
+          });
+        })
+    );
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) {
-        // Fetch new version in background (Stale-While-Revalidate)
-        fetch(request)
-          .then((networkResponse) => {
-            if (networkResponse.status === 200) {
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(request, networkResponse);
-              });
-            }
-          })
-          .catch(() => {
-            // Silence network-failure when updating stale caches in background
-          });
-        return cachedResponse;
-      }
+  // 2. Static Compiled Assets (Vite bundled hashed files under /assets/)
+  // Strategy: Cache-First. Since filenames contain built-in content hashes,
+  // once cached, they can be served locally forever. When a new release is built,
+  // index.html points to new hash filenames that are fetched and cached instantly.
+  const isViteAsset = url.pathname.includes('/assets/');
 
-      // If not in cache, fallback to live network
-      return fetch(request)
-        .then((networkResponse) => {
-          // Cache successful responses for subsequent visits
-          if (networkResponse.status === 200) {
+  if (isViteAsset) {
+    event.respondWith(
+      caches.match(request).then((cachedResponse) => {
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+        return fetch(request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
             const responseToCache = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(request, responseToCache);
             });
           }
           return networkResponse;
-        })
-        .catch((error) => {
-          // If offline and request is an HTML page, show custom fallback page
-          if (request.headers.get('accept') && request.headers.get('accept').includes('text/html')) {
-            return new Response(OFFLINE_HTML, {
-              status: 200,
-              headers: { 'Content-Type': 'text/html; charset=utf-8' }
-            });
-          }
-          // Otherwise fail gracefully
-          throw error;
+        }).catch((err) => {
+          console.error('[Service Worker] Failed to retrieve asset:', url.pathname, err);
+          // Return default failed state gracefully
+          return new Response('Asset not available offline', { status: 404 });
         });
+      })
+    );
+    return;
+  }
+
+  // 3. Simple static public assets (icons, images, configs)
+  // Strategy: Stale-While-Revalidate. Return local cached value instantly,
+  // then fetch and update the cached content in the background.
+  event.respondWith(
+    caches.match(request).then((cachedResponse) => {
+      if (cachedResponse) {
+        // Fetch fresh copy in the background
+        fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              caches.open(CACHE_NAME).then((cache) => {
+                cache.put(request, networkResponse);
+              });
+            }
+          })
+          .catch(() => {
+            // SWR dynamic network refresh failed, ignore safe to keep stale cache
+          });
+        return cachedResponse;
+      }
+
+      // If missing from cache, populate from live network
+      return fetch(request).then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200) {
+          const responseToCache = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(request, responseToCache);
+          });
+        }
+        return networkResponse;
+      });
     })
   );
 });
 
-// Allow app to trigger client reload when service worker updates
+// Update hook: Instantly update running clients on signal
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
