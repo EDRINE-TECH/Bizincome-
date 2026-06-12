@@ -1,21 +1,21 @@
-const CACHE_NAME = 'bizincome-cache-v4';
+const CACHE_NAME = 'bizincome-cache-v12';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/manifest.json',
   '/favicon.ico',
-  '/icon-72x72.png?v=3',
-  '/icon-96x96.png?v=3',
-  '/icon-128x128.png?v=3',
-  '/icon-144x144.png?v=3',
-  '/icon-152x152.png?v=3',
-  '/icon-192x192.png?v=3',
-  '/icon-384x384.png?v=3',
-  '/icon-512x512.png?v=3',
-  '/maskable-icon-192x192.png?v=3',
-  '/maskable-icon-512x512.png?v=3',
-  '/screenshot-desktop.png?v=3',
-  '/screenshot-mobile.png?v=3'
+  '/icon-72x72.png',
+  '/icon-96x96.png',
+  '/icon-128x128.png',
+  '/icon-144x144.png',
+  '/icon-152x152.png',
+  '/icon-192x192.png',
+  '/icon-384x384.png',
+  '/icon-512x512.png',
+  '/maskable-icon-192x192.png',
+  '/maskable-icon-512x512.png',
+  '/screenshot-desktop.png',
+  '/screenshot-mobile.png'
 ];
 
 // Inline elegant offline page content
