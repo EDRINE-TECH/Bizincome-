@@ -11,12 +11,12 @@ const standardSizes = [72, 96, 128, 144, 152, 192, 384, 512];
 const maskableSizes = [192, 512];
 
 async function generateAll() {
-  console.log('🚀 Starting PWA assets generation using custom brand logo (icon.svg)...');
+  console.log('🚀 Starting PWA assets generation using custom brand logo (icon.png)...');
 
   try {
-    const iconSvgPath = path.join(PUBLIC_DIR, 'icon.svg');
-    if (!fs.existsSync(iconSvgPath)) {
-      console.error('❌ icon.svg not found! Please make sure the logo is placed in public/icon.svg');
+    const iconSourcePath = path.join(PUBLIC_DIR, 'icon.png');
+    if (!fs.existsSync(iconSourcePath)) {
+      console.error('❌ icon.png not found! Please make sure the logo is placed in public/icon.png');
       return;
     }
 
@@ -24,7 +24,7 @@ async function generateAll() {
     for (const size of standardSizes) {
       const destPath = path.join(PUBLIC_DIR, `icon-${size}x${size}.png`);
       console.log(`Generating standard icon: ${size}x${size} -> ${destPath}`);
-      await sharp(iconSvgPath)
+      await sharp(iconSourcePath)
         .resize(size, size)
         .png()
         .toFile(destPath);
@@ -37,7 +37,7 @@ async function generateAll() {
       
       // Compute the actual icon size within the maskable safe-zone (approx 75% of total size with padding)
       const paddingSize = Math.round(size * 0.70);
-      const iconBuffer = await sharp(iconSvgPath)
+      const iconBuffer = await sharp(iconSourcePath)
         .resize(paddingSize, paddingSize)
         .toBuffer();
 
@@ -57,11 +57,11 @@ async function generateAll() {
     // Also update favicon icons from the branding logo
     const fav16 = path.join(PUBLIC_DIR, 'favicon-16x16.png');
     console.log(`Generating favicon-16x16.png -> ${fav16}`);
-    await sharp(iconSvgPath).resize(16, 16).png().toFile(fav16);
+    await sharp(iconSourcePath).resize(16, 16).png().toFile(fav16);
 
     const fav32 = path.join(PUBLIC_DIR, 'favicon-32x32.png');
     console.log(`Generating favicon-32x32.png -> ${fav32}`);
-    await sharp(iconSvgPath).resize(32, 32).png().toFile(fav32);
+    await sharp(iconSourcePath).resize(32, 32).png().toFile(fav32);
 
     // 3. Generate Screenshots from SVGs if files are missing or we want to overwrite them
     const desktopPath = path.join(PUBLIC_DIR, 'screenshot-desktop.png');
