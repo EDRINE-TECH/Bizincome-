@@ -372,7 +372,7 @@ export function LoginScreen() {
                       }
                       setLoading(true);
                       try {
-                        const decoded = JSON.parse(atob(deviceActivationCode));
+                        const decoded = JSON.parse(atob(deviceActivationCode.trim()));
                         if (decoded && decoded.bId) {
                           if (decoded.codeExp && Date.now() > decoded.codeExp) {
                             setErrorMsg('This activation code has expired (30m limit). Please request a new one.');
@@ -384,22 +384,36 @@ export function LoginScreen() {
                             setLoading(false);
                             return;
                           }
-                          const joinRes = await useAppStore.getState().joinBusiness(decoded.bId);
-                          if (joinRes.success) {
-                            const expiresAt = decoded.exp || Date.now() + 30 * 24 * 60 * 60 * 1000;
-                            useAppStore.getState().updateSettings({
-                              activationCode: deviceActivationCode,
-                              activationExpiresAt: expiresAt
-                            });
-                            const loginRes = await useAppStore.getState().loginWithEmail(existingEmail, existingPassword);
-                            if (loginRes.success) {
-                              setShowExistingCodeModal(false);
-                            } else {
-                              setErrorMsg(loginRes.error || 'Failed to login after activation');
-                            }
-                          } else {
-                            setErrorMsg(joinRes.error || 'Failed to join business');
+
+                          // 1. Authenticate with provided credentials first so Supabase queries run on an active session
+                          const loginRes = await useAppStore.getState().loginWithEmail(existingEmail, existingPassword);
+                          if (!loginRes.success) {
+                            setErrorMsg(loginRes.error || 'Failed to login with provided details');
+                            setLoading(false);
+                            return;
                           }
+
+                          // 2. Perform joinBusiness now that the session is authenticated (meaning RLS allows reading)
+                          const joinRes = await useAppStore.getState().joinBusiness(decoded.bId);
+                          if (!joinRes.success) {
+                            setErrorMsg(joinRes.error || 'Failed to join business after authenticating');
+                            setLoading(false);
+                            return;
+                          }
+
+                          const expiresAt = decoded.exp || Date.now() + 30 * 24 * 60 * 60 * 1000;
+                          
+                          // Write to localStorage for consistency
+                          localStorage.setItem('biz_activation_code', deviceActivationCode.trim());
+
+                          // 3. Update local store and sync settings to Supabase
+                          useAppStore.getState().updateSettings({
+                            activationCode: deviceActivationCode.trim(),
+                            activationExpiresAt: expiresAt,
+                            planType: decoded.t
+                          });
+
+                          setShowExistingCodeModal(false);
                         } else {
                           setErrorMsg('Invalid activation code structure');
                         }

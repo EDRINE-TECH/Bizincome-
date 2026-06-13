@@ -26,14 +26,18 @@ const mergeData = (local: any[], remote: any[]) => {
 
 const mergeSettings = (prevSettings: any, newSettings: any) => {
   const merged = { theme: 'light', currency: 'UGX', ...prevSettings, ...newSettings };
-  if (prevSettings?.activationExpiresAt && (!newSettings || !newSettings.activationExpiresAt)) {
-    merged.activationExpiresAt = prevSettings.activationExpiresAt;
-  }
-  if (prevSettings?.activationCode && (!newSettings || !newSettings.activationCode)) {
-    merged.activationCode = prevSettings.activationCode;
-  }
-  if (prevSettings?.planType && (!newSettings || !newSettings.planType)) {
-    merged.planType = prevSettings.planType;
+
+  const prevExp = prevSettings?.activationExpiresAt || 0;
+  const newExp = newSettings?.activationExpiresAt || 0;
+
+  if (prevExp > newExp) {
+    merged.activationExpiresAt = prevExp;
+    merged.activationCode = prevSettings?.activationCode || merged.activationCode;
+    merged.planType = prevSettings?.planType || merged.planType;
+  } else {
+    merged.activationExpiresAt = newExp || merged.activationExpiresAt;
+    merged.activationCode = newSettings?.activationCode || merged.activationCode;
+    merged.planType = newSettings?.planType || merged.planType;
   }
   return merged;
 };
@@ -178,12 +182,36 @@ export const useAppStore = create<AppState>()(
         const businessId = crypto.randomUUID();
         const b: Business = { id: businessId, name: businessName, ownerId, location, district, startingCapital };
         const u: User = { id: ownerId, name: ownerName, role: 'owner', pin: hashPin(pin), businessIds: [businessId] };
-        set({ businesses: [b], users: [u], currentBusiness: b, currentUser: u, settings: { theme: 'light', currency: 'UGX' } });
+
+        // Read the activation code from localStorage
+        const storedCode = localStorage.getItem('biz_activation_code') || '';
+        let expiresAt = undefined;
+        let planType = undefined;
+        if (storedCode) {
+          try {
+            const decoded = atob(storedCode.trim());
+            const payload = JSON.parse(decoded);
+            expiresAt = payload.exp || new Date(payload.ts).getTime() + 30 * 24 * 60 * 60 * 1000;
+            planType = payload.t || payload.p;
+          } catch(e) {}
+        }
+
+        const initialSettings = { 
+          theme: 'light' as const, 
+          currency: 'UGX',
+          ...(storedCode ? {
+            activationCode: storedCode,
+            activationExpiresAt: expiresAt,
+            planType
+          } : {})
+        };
+
+        set({ businesses: [b], users: [u], currentBusiness: b, currentUser: u, settings: initialSettings });
         
         // Async live sync to Cloud Database
         liveSyncUpsert('users', u);
         liveSyncUpsert('businesses', b);
-        liveSyncSettingsUpsert(businessId, { theme: 'light', currency: 'UGX' });
+        liveSyncSettingsUpsert(businessId, initialSettings);
       },
 
       recoverAdminUser: () => {

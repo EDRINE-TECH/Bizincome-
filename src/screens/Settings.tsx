@@ -161,10 +161,36 @@ export function Settings() {
     if (!newActivationCode.trim()) return;
     const res = await verifyActivationCode(newActivationCode.trim());
     if (res) {
-      localStorage.setItem('biz_activation_code', newActivationCode.trim());
-      localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
-      alert('Activation code updated successfully!');
-      setNewActivationCode('');
+      try {
+        const decoded = atob(newActivationCode.trim());
+        const payload = JSON.parse(decoded);
+
+        if (payload.codeExp && Date.now() > payload.codeExp) {
+          alert('This activation code has expired (30m limit). Please request a new one.');
+          return;
+        }
+
+        if (payload.exp && Date.now() > payload.exp) {
+          alert('The subscription duration for this code is already in the past.');
+          return;
+        }
+
+        const expiresAt = payload.exp || new Date(payload.ts).getTime() + 30 * 24 * 60 * 60 * 1000;
+
+        localStorage.setItem('biz_activation_code', newActivationCode.trim());
+        localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
+        
+        updateSettings({
+          activationCode: newActivationCode.trim(),
+          activationExpiresAt: expiresAt,
+          planType: payload.t || payload.p
+        });
+
+        alert('Activation code updated successfully and business upgraded!');
+        setNewActivationCode('');
+      } catch (e) {
+        alert('Error parsing activation code data.');
+      }
     } else {
       alert('Invalid activation code.');
     }
