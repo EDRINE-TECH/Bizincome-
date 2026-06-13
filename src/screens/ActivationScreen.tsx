@@ -56,7 +56,7 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
         }
       }
 
-      const expiresAt = payload.exp || new Date(payload.ts).getTime() + 30 * 24 * 60 * 60 * 1000; // fallback to 30 days if no exp
+      const expiresAt = payload.exp || 0;
 
       localStorage.setItem('biz_activation_code', codeInput.trim());
       localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());

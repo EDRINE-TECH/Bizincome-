@@ -180,7 +180,7 @@ export function Settings() {
         return;
       }
 
-      const expiresAt = payload.exp || new Date(payload.ts).getTime() + 30 * 24 * 60 * 60 * 1000;
+      const expiresAt = payload.exp || 0;
 
       localStorage.setItem('biz_activation_code', newActivationCode.trim());
       localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());

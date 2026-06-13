@@ -189,7 +189,7 @@ export const useAppStore = create<AppState>()(
           try {
             const decoded = atob(storedCode.trim());
             const payload = JSON.parse(decoded);
-            expiresAt = payload.exp || new Date(payload.ts).getTime() + 30 * 24 * 60 * 60 * 1000;
+            expiresAt = payload.exp || 0;
             planType = payload.t || payload.p;
             if (payload.bId) {
               businessId = payload.bId.trim();
@@ -1080,7 +1080,7 @@ export const useAppStore = create<AppState>()(
                   return { success: false, error: "The subscription duration for this code is already in the past." };
                 }
 
-                const expiresAt = decoded.exp || new Date(decoded.ts).getTime() + 30 * 24 * 60 * 60 * 1000;
+                const expiresAt = decoded.exp || 0;
                 
                 // Code is valid! Save it and update settings
                 localStorage.setItem('biz_activation_code', activationCode.trim());

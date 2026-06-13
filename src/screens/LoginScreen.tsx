@@ -406,7 +406,7 @@ export function LoginScreen() {
                             return;
                           }
 
-                          const expiresAt = decoded.exp || Date.now() + 30 * 24 * 60 * 60 * 1000;
+                          const expiresAt = decoded.exp || 0;
                           
                           // Write to localStorage for consistency
                           localStorage.setItem('biz_activation_code', deviceActivationCode.trim());

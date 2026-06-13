@@ -54,6 +54,15 @@ function AppContent() {
   useAutoLogout();
   useRealtimeSync();
 
+  const [_, setTick] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTick(t => t + 1);
+    }, 60000); // Check every minute
+    return () => clearInterval(interval);
+  }, []);
+
   useEffect(() => {
     let id = localStorage.getItem('deviceId');
     if (!id) {
