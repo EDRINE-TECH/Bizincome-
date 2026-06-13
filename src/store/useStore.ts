@@ -43,20 +43,31 @@ const mergeSettings = (prevSettings: any, newSettings: any) => {
     }
   } catch(e) {}
 
-  if (prevTs >= newTs && prevSettings?.activationCode) {
-    // Local code is newer or same as remote
-    merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
-    merged.activationCode = prevSettings.activationCode;
-    merged.planType = prevSettings.planType;
-  } else if (newSettings?.activationCode && newTs > prevTs) {
-    // Remote code is newer
+  const hasPrev = !!prevSettings?.activationCode;
+  const hasNew = !!newSettings?.activationCode;
+
+  if (hasPrev && hasNew) {
+    if (newTs > prevTs) {
+      merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
+      merged.activationCode = newSettings.activationCode;
+      merged.planType = newSettings.planType;
+    } else {
+      merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
+      merged.activationCode = prevSettings.activationCode;
+      merged.planType = prevSettings.planType;
+    }
+  } else if (hasNew) {
     merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
     merged.activationCode = newSettings.activationCode;
     merged.planType = newSettings.planType;
+  } else if (hasPrev) {
+    merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
+    merged.activationCode = prevSettings.activationCode;
+    merged.planType = prevSettings.planType;
   } else {
-    // Fallback if no valid codes
     merged.activationExpiresAt = prevSettings?.activationExpiresAt || newSettings?.activationExpiresAt || 0;
   }
+  
   return merged;
 };
 
