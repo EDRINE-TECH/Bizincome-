@@ -12,31 +12,49 @@ const maskableSizes = [192, 512];
 
 async function getIconBuffer() {
   const pngPath = path.join(PUBLIC_DIR, 'icon.png');
+  const svgLogoPath = path.join(PUBLIC_DIR, 'logo.svg');
   const imageUrl = "https://ktkncciujquyzmlpugbg.supabase.co/storage/v1/object/public/app%20logo%20for%20download/icon%20(1).png";
 
+  // Tier 1: Try local icon.png if it is valid (not Git LFS)
   if (fs.existsSync(pngPath)) {
-    const localBuf = fs.readFileSync(pngPath);
-    const isLfs = localBuf.toString('utf8', 0, 100).includes('version https://git-lfs');
-    if (!isLfs) {
-      try {
+    try {
+      const localBuf = fs.readFileSync(pngPath);
+      const isLfs = localBuf.toString('utf8', 0, 100).includes('version https://git-lfs');
+      if (!isLfs) {
         await sharp(localBuf).metadata();
         console.log("🟢 Successfully verified local public/icon.png as the main source.");
         return localBuf;
-      } catch (e) {
-        console.warn("⚠️ Local public/icon.png is invalid/corrupted. Downloading fresh copy...", e.message);
+      } else {
+        console.log("ℹ️ Detected Git LFS pointer file for public/icon.png. Checking backup sources...");
       }
-    } else {
-      console.log("ℹ️ Detected Git LFS pointer for public/icon.png. Downloading original logo file...");
+    } catch (e) {
+      console.warn("⚠️ Local public/icon.png is invalid or corrupted:", e.message);
     }
-  } else {
-    console.log("ℹ️ public/icon.png is missing. Downloading original logo file...");
   }
 
+  // Tier 2: Try local public/logo.svg if present
+  if (fs.existsSync(svgLogoPath)) {
+    try {
+      console.log("ℹ️ Found local public/logo.svg. Attempting to use it as a high-quality fallback...");
+      const svgBuf = fs.readFileSync(svgLogoPath);
+      await sharp(svgBuf).metadata();
+      
+      // Render logo.svg to public/icon.png to self-heal the file for future uses
+      const pngFromSvg = await sharp(svgBuf).resize(512, 512).png().toBuffer();
+      fs.writeFileSync(pngPath, pngFromSvg);
+      console.log("🟢 Successfully rendered logo.svg to public/icon.png");
+      return svgBuf;
+    } catch (e) {
+      console.warn("⚠️ Local public/logo.svg could not be parsed with sharp:", e.message);
+    }
+  }
+
+  // Tier 3: Try to download fresh original from Supabase
   try {
-    console.log(`🌐 Downloading from: ${imageUrl}`);
+    console.log(`🌐 Downloading original logo from: ${imageUrl}`);
     const res = await fetch(imageUrl);
     if (!res.ok) {
-      throw new Error(`Failed to fetch image: ${res.statusText} (${res.status})`);
+      throw new Error(`Server returned status ${res.status} (${res.statusText})`);
     }
     const arrayBuf = await res.arrayBuffer();
     const serverBuf = Buffer.from(arrayBuf);
@@ -45,13 +63,38 @@ async function getIconBuffer() {
       fs.mkdirSync(PUBLIC_DIR, { recursive: true });
     }
 
+    // Verify downloaded buffer is a valid image format
     await sharp(serverBuf).metadata();
     fs.writeFileSync(pngPath, serverBuf);
     console.log(`🟢 Successfully downloaded, verified, and saved logo to ${pngPath}`);
     return serverBuf;
   } catch (err) {
     console.error("❌ Failed to resolve logo from Supabase server:", err.message);
-    throw err;
+  }
+
+  // Tier 4: Indestructible inline SVG fallback matching Bizincome's financial nature and theme
+  try {
+    console.log("ℹ️ Activating indestructible inline SVG fallback...");
+    const inlineSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+      <rect width="512" height="512" fill="#22c55e" rx="112" />
+      <path d="M160 352h64V160h-64v192zm96 0h64V224h-64v128zm96 0h64V288h-64v64z" fill="#ffffff" />
+      <path d="M128 384h256v32H128z" fill="#ffffff" />
+    </svg>`;
+    const fallbackBuf = Buffer.from(inlineSvg);
+    await sharp(fallbackBuf).metadata();
+
+    if (!fs.existsSync(PUBLIC_DIR)) {
+      fs.mkdirSync(PUBLIC_DIR, { recursive: true });
+    }
+
+    // Self-heal: Write PNG representation to disk
+    const selfHealPng = await sharp(fallbackBuf).resize(512, 512).png().toBuffer();
+    fs.writeFileSync(pngPath, selfHealPng);
+    console.log(`🟢 Saved inline SVG rendering as PNG to ${pngPath}`);
+    return fallbackBuf;
+  } catch (fallbackErr) {
+    console.error("❌ Indestructible inline logo fallback also failed:", fallbackErr.message);
+    throw new Error("Unable to load any PWA logo assets. Asset generation failed.");
   }
 }
 
