@@ -21,6 +21,8 @@ export function LoginScreen() {
   // Login Form
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [isExpiredState, setIsExpiredState] = useState(false);
+  const [loginActivationCode, setLoginActivationCode] = useState('');
 
   // Sign Up Form
   const [signupBizName, setSignupBizName] = useState('');
@@ -217,10 +219,13 @@ export function LoginScreen() {
       return;
     }
 
-    const res = await loginWithEmail(loginEmail, loginPassword);
+    const res = await loginWithEmail(loginEmail, loginPassword, isExpiredState ? loginActivationCode : undefined);
     if (res.success) {
       navigate("/");
     } else {
+      if (res.isExpired) {
+        setIsExpiredState(true);
+      }
       setErrorMsg(res.error || 'Login failed.');
     }
     setLoading(false);
@@ -864,6 +869,23 @@ export function LoginScreen() {
                 </button>
               </div>
             </div>
+            {isExpiredState && (
+              <div className="bg-amber-50 border-2 border-amber-200 rounded-xl p-4 space-y-3 animate-in slide-in-from-top-2">
+                <div className="flex gap-2 items-start text-amber-900 text-xs font-semibold">
+                  <Key size={16} className="shrink-0 mt-0.5 text-amber-600" />
+                  <span>Your business subscription has expired. Please enter a valid activation code below to activate and login.</span>
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-amber-900 uppercase tracking-wider mb-1.5">Activation Code</label>
+                  <textarea 
+                    value={loginActivationCode}
+                    onChange={e => setLoginActivationCode(e.target.value)}
+                    className="w-full bg-white border border-amber-300 rounded-xl px-4 py-2.5 font-mono text-[11px] h-20 outline-none focus:border-amber-500 transition-colors placeholder:text-gray-400 text-gray-950 resize-none leading-relaxed" 
+                    placeholder="Paste activation code here..."
+                  />
+                </div>
+              </div>
+            )}
             <button
               type="submit"
               disabled={loading}

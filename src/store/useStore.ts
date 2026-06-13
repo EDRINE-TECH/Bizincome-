@@ -147,7 +147,7 @@ interface AppState {
   syncToCloud: () => Promise<boolean>;
   pullFromCloud: () => Promise<boolean>;
   joinBusiness: (businessId: string) => Promise<{ success: boolean; error?: string }>;
-  loginWithEmail: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  loginWithEmail: (email: string, password: string, activationCode?: string) => Promise<{ success: boolean; error?: string; isExpired?: boolean; businessId?: string }>;
   signupWithEmail: (email: string, password: string, businessName: string, location?: string, district?: string, whatsapp?: string) => Promise<{ success: boolean; error?: string }>;
   getBusinessCode: (email: string, password: string) => Promise<{ success: boolean; code?: string; error?: string }>;
 }
@@ -943,7 +943,7 @@ export const useAppStore = create<AppState>()(
         }
         return { success: false, error: "Unknown error occurred." };
       },
-      loginWithEmail: async (email: string, password: string) => {
+      loginWithEmail: async (email: string, password: string, activationCode?: string) => {
         try {
           // Normalize inputs
           const cleanEmail = email.trim();
@@ -986,7 +986,7 @@ export const useAppStore = create<AppState>()(
                      pin: data.pin,
                      businessIds: data.business_ids || []
                    };
-                }
+                 }
               }
             } catch (e: any) {
                console.warn("Exception during Supabase auth:", e);
@@ -1046,11 +1046,9 @@ export const useAppStore = create<AppState>()(
               console.error("Background pull failed:", err);
             });
 
-            // Block login completion ONLY if we don't have the active business locally
-            if (!activeBiz) {
-              await pullPromise;
-              activeBiz = get().businesses.find(b => safeBusinessIds.includes(b.id));
-            }
+            // Block login completion ALWAYS, so we have the absolute latest activation status!
+            await pullPromise;
+            activeBiz = get().businesses.find(b => safeBusinessIds.includes(b.id));
           } else if (!state.users.some(u => u.id === user!.id)) {
             // Add user locally if pulled from cloud and not in local state
             set(prev => ({ users: [...prev.users, user!] }));
@@ -1059,6 +1057,60 @@ export const useAppStore = create<AppState>()(
           if (!activeBiz && safeBusinessIds.length === 0) {
             // Edge case: user has no business assigned
             return { success: false, error: "This user has no assigned business." };
+          }
+
+          // Check activation status
+          let checkSettings = get().settings;
+          const isActivated = checkSettings?.activationExpiresAt && checkSettings.activationExpiresAt > Date.now();
+
+          if (!isActivated) {
+            // Subscription has expired (or is missing)
+            // Let's check if they provided an activation code
+            if (activationCode && activationCode.trim()) {
+              try {
+                const decoded = JSON.parse(atob(activationCode.trim()));
+                const bizId = safeBusinessIds[0] || (activeBiz?.id);
+                if (decoded.bId && bizId && decoded.bId.trim().toUpperCase() !== bizId.trim().toUpperCase()) {
+                  return { success: false, error: "The entered activation code belongs to a different business." };
+                }
+                if (decoded.codeExp && Date.now() > decoded.codeExp) {
+                  return { success: false, error: "This activation code has expired (30m limit). Please request a new one." };
+                }
+                if (decoded.exp && Date.now() > decoded.exp) {
+                  return { success: false, error: "The subscription duration for this code is already in the past." };
+                }
+
+                const expiresAt = decoded.exp || new Date(decoded.ts).getTime() + 30 * 24 * 60 * 60 * 1000;
+                
+                // Code is valid! Save it and update settings
+                localStorage.setItem('biz_activation_code', activationCode.trim());
+                localStorage.setItem('biz_activation_base_products', (get().products || []).filter(p => !p.isArchived).length.toString());
+
+                const updatedSettings = {
+                  ...checkSettings,
+                  activationCode: activationCode.trim(),
+                  activationExpiresAt: expiresAt,
+                  planType: decoded.t || decoded.p
+                };
+
+                set({ settings: updatedSettings });
+
+                // Sync the settings to Supabase
+                if (bizId) {
+                  await liveSyncSettingsUpsert(bizId, updatedSettings);
+                }
+              } catch (e) {
+                return { success: false, error: "Invalid activation code format." };
+              }
+            } else {
+              // Block the login and return expired details
+              return { 
+                success: false, 
+                error: "Your business subscription has expired. Please enter an activation code to unlock and login.", 
+                isExpired: true,
+                businessId: safeBusinessIds[0] || activeBiz?.id
+              };
+            }
           }
 
           // Set active state
