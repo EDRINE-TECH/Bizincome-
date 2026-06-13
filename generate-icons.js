@@ -10,25 +10,56 @@ const standardSizes = [72, 96, 128, 144, 152, 192, 384, 512];
 // Maskable icons sizes to generate from icon.svg
 const maskableSizes = [192, 512];
 
+async function getIconBuffer() {
+  const pngPath = path.join(PUBLIC_DIR, 'icon.png');
+  const imageUrl = "https://ktkncciujquyzmlpugbg.supabase.co/storage/v1/object/public/app%20logo%20for%20download/icon%20(1).png";
+
+  if (fs.existsSync(pngPath)) {
+    const localBuf = fs.readFileSync(pngPath);
+    const isLfs = localBuf.toString('utf8', 0, 100).includes('version https://git-lfs');
+    if (!isLfs) {
+      try {
+        await sharp(localBuf).metadata();
+        console.log("🟢 Successfully verified local public/icon.png as the main source.");
+        return localBuf;
+      } catch (e) {
+        console.warn("⚠️ Local public/icon.png is invalid/corrupted. Downloading fresh copy...", e.message);
+      }
+    } else {
+      console.log("ℹ️ Detected Git LFS pointer for public/icon.png. Downloading original logo file...");
+    }
+  } else {
+    console.log("ℹ️ public/icon.png is missing. Downloading original logo file...");
+  }
+
+  try {
+    console.log(`🌐 Downloading from: ${imageUrl}`);
+    const res = await fetch(imageUrl);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch image: ${res.statusText} (${res.status})`);
+    }
+    const arrayBuf = await res.arrayBuffer();
+    const serverBuf = Buffer.from(arrayBuf);
+
+    if (!fs.existsSync(PUBLIC_DIR)) {
+      fs.mkdirSync(PUBLIC_DIR, { recursive: true });
+    }
+
+    await sharp(serverBuf).metadata();
+    fs.writeFileSync(pngPath, serverBuf);
+    console.log(`🟢 Successfully downloaded, verified, and saved logo to ${pngPath}`);
+    return serverBuf;
+  } catch (err) {
+    console.error("❌ Failed to resolve logo from Supabase server:", err.message);
+    throw err;
+  }
+}
+
 async function generateAll() {
   console.log('🚀 Starting PWA assets generation using custom brand logo (icon.png)...');
 
   try {
-    let iconBuffer;
-    const pngPath = path.join(PUBLIC_DIR, 'icon.png');
-
-    if (fs.existsSync(pngPath)) {
-      try {
-        iconBuffer = fs.readFileSync(pngPath);
-        await sharp(iconBuffer).metadata();
-        console.log("🟢 Successfully loaded public/icon.png as the main source.");
-      } catch (e) {
-        console.error("❌ Could not parse public/icon.png with sharp:", e.message);
-        throw e;
-      }
-    } else {
-      throw new Error("❌ public/icon.png source asset is missing!");
-    }
+    const iconBuffer = await getIconBuffer();
 
     // 1. Generate Standard Icons (preserving beautiful transparency)
     for (const size of standardSizes) {
