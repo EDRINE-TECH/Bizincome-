@@ -50,3 +50,37 @@ export const parseCurrencyInput = (value: string | number | undefined | null): n
   if (!numericString) return 0;
   return parseFloat(numericString);
 };
+
+export function parseToLocalDate(dateStr: string): Date {
+  if (!dateStr) return new Date();
+  
+  if (dateStr.includes('T')) {
+    const parsed = new Date(dateStr);
+    if (!isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+  
+  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    const year = parseInt(match[1], 10);
+    const month = parseInt(match[2], 10) - 1;
+    const day = parseInt(match[3], 10);
+    return new Date(year, month, day);
+  }
+  
+  const d = new Date(dateStr);
+  if (!isNaN(d.getTime())) {
+    return d;
+  }
+  return new Date();
+}
+
+export function formatLocalDateWithoutTime(date: Date | string): string {
+  const d = typeof date === 'string' ? parseToLocalDate(date) : date;
+  const y = d.getFullYear();
+  const m = (d.getMonth() + 1).toString().padStart(2, '0');
+  const r = d.getDate().toString().padStart(2, '0');
+  return `${y}-${m}-${r}`;
+}
+

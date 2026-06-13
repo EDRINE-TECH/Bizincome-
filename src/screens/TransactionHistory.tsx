@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../store/useStore';
 import { History as HistoryIcon, ArrowUpRight, ArrowDownRight, Search, FileText, Info, X, Send } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn, parseToLocalDate } from '../lib/utils';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 
 export function TransactionHistory() {
@@ -38,8 +38,8 @@ export function TransactionHistory() {
     .filter(t => (t.description || t.category || '').toLowerCase().includes(searchQuery.toLowerCase()))
     .filter(t => {
       if (!filterDate) return true;
-      const tDate = new Date(t.date);
-      const fDate = new Date(filterDate);
+      const tDate = parseToLocalDate(t.date);
+      const fDate = parseToLocalDate(filterDate);
       return tDate.getFullYear() === fDate.getFullYear() &&
              tDate.getMonth() === fDate.getMonth() &&
              tDate.getDate() === fDate.getDate();
@@ -169,8 +169,8 @@ export function TransactionHistory() {
               {displayedTransactions.map((t) => (
                 <tr key={t.id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <p className="text-sm font-bold text-gray-900">{new Date(t.date).toLocaleDateString()}</p>
-                    <p className="text-xs text-gray-400">{new Date(t.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                    <p className="text-sm font-bold text-gray-900">{parseToLocalDate(t.date).toLocaleDateString()}</p>
+                    <p className="text-xs text-gray-400">{parseToLocalDate(t.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                   </td>
                   <td className="px-6 py-4">
                     <p className="text-sm text-gray-700 font-medium">{t.description || (t.type === 'expense' || t.expenses ? `Expense: ${t.category || t.note || 'General'}` : 'Transaction')}</p>

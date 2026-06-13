@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { cn } from '../lib/utils';
+import { cn, parseToLocalDate, formatLocalDateWithoutTime } from '../lib/utils';
 import { useAppStore } from '../store/useStore';
 import { 
   TrendingUp, 
@@ -65,7 +65,7 @@ export function Dashboard() {
   
   const filteredTransactions = useMemo(() => {
     return activeTransactions.filter(t => {
-      const tDate = new Date(t.date);
+      const tDate = parseToLocalDate(t.date);
       return isWithinInterval(tDate, dateRange);
     });
   }, [activeTransactions, dateRange]);
@@ -162,7 +162,7 @@ export function Dashboard() {
     
     // Filter transactions to only include the current month
     const currentMonthTransactions = activeTransactions.filter(t => {
-      const tDate = new Date(t.date);
+      const tDate = parseToLocalDate(t.date);
       return tDate.getMonth() === now.getMonth() && tDate.getFullYear() === now.getFullYear();
     });
 
@@ -502,7 +502,7 @@ export function Dashboard() {
               }
               
               const periodTransactions = activeTransactions.filter(t => {
-                const tDate = new Date(t.date);
+                const tDate = parseToLocalDate(t.date);
                 return tDate >= start && tDate <= end;
               });
               
@@ -728,7 +728,7 @@ export function Dashboard() {
                      </div>
                      <div className="flex items-center gap-1.5 text-gray-400 text-[11px] font-medium">
                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                       <span>{new Date(t.date).toISOString().split('T')[0]}</span>
+                       <span>{formatLocalDateWithoutTime(t.date)}</span>
                      </div>
                   </div>
                </div>

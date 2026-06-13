@@ -6,7 +6,7 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
 import { useNavigate } from 'react-router-dom';
-import { formatCurrencyInput, parseCurrencyInput, cn } from '../lib/utils';
+import { formatCurrencyInput, parseCurrencyInput, cn, parseToLocalDate } from '../lib/utils';
 
 type FilterType = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY' | 'CUSTOM';
 
@@ -51,7 +51,7 @@ export function Reports() {
 
   const filteredTransactions = useMemo(() => {
     return activeTransactions.filter(t => {
-      const tDate = new Date(t.date);
+      const tDate = parseToLocalDate(t.date);
       return isWithinInterval(tDate, dateRange);
     });
   }, [activeTransactions, dateRange]);

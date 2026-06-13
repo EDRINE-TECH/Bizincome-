@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../store/useStore';
 import { format } from 'date-fns';
 import { ArrowLeft } from 'lucide-react';
-import { cn, formatCurrencyInput, parseCurrencyInput } from '../lib/utils';
+import { cn, formatCurrencyInput, parseCurrencyInput, parseToLocalDate } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
 export function ReturnOutwards() {
@@ -20,7 +20,7 @@ export function ReturnOutwards() {
 
   const todayReturnsTotalCash = returnsOutwards
     .filter(t => {
-      if (format(new Date(t.date), 'yyyy-MM-dd') !== date) return false;
+      if (format(parseToLocalDate(t.date), 'yyyy-MM-dd') !== date) return false;
       const p = products.find(prod => prod.id === t.productId);
       return p?.paymentMethod !== 'credit';
     })
@@ -28,7 +28,7 @@ export function ReturnOutwards() {
 
   const todayReturnsTotalCredit = returnsOutwards
     .filter(t => {
-      if (format(new Date(t.date), 'yyyy-MM-dd') !== date) return false;
+      if (format(parseToLocalDate(t.date), 'yyyy-MM-dd') !== date) return false;
       const p = products.find(prod => prod.id === t.productId);
       return p?.paymentMethod === 'credit';
     })
@@ -335,7 +335,7 @@ export function ReturnOutwards() {
                   <div>
                     <h4 className="font-bold text-gray-900">{prod?.name || 'Unknown Product'}</h4>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {format(new Date(t.date), 'MMM dd, yyyy h:mm aa')}
+                      {format(parseToLocalDate(t.date), 'MMM dd, yyyy h:mm aa')}
                     </p>
                   </div>
                   <div className="text-right">

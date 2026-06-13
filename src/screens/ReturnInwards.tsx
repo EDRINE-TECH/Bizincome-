@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../store/useStore';
 import { format } from 'date-fns';
 import { ArrowLeft } from 'lucide-react';
-import { cn, formatCurrencyInput, parseCurrencyInput } from '../lib/utils';
+import { cn, formatCurrencyInput, parseCurrencyInput, parseToLocalDate } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
 export function ReturnInwards() {
@@ -79,11 +79,11 @@ export function ReturnInwards() {
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const todayReturnsTotalGood = returnsInwards
-    .filter(t => format(new Date(t.date), 'yyyy-MM-dd') === date && t.isGoodForResale !== false)
+    .filter(t => format(parseToLocalDate(t.date), 'yyyy-MM-dd') === date && t.isGoodForResale !== false)
     .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
 
   const todayReturnsTotalBad = returnsInwards
-    .filter(t => format(new Date(t.date), 'yyyy-MM-dd') === date && t.isGoodForResale === false)
+    .filter(t => format(parseToLocalDate(t.date), 'yyyy-MM-dd') === date && t.isGoodForResale === false)
     .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
 
   const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -318,7 +318,7 @@ export function ReturnInwards() {
                   <div>
                     <h4 className="font-bold text-gray-900">{prod?.name || 'Unknown Product'}</h4>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {format(new Date(t.date), 'MMM dd, yyyy h:mm aa')}
+                      {format(parseToLocalDate(t.date), 'MMM dd, yyyy h:mm aa')}
                     </p>
                   </div>
                   <div className="text-right">

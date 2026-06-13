@@ -17,7 +17,7 @@ import {
 import * as XLSX from 'xlsx';
 import { format } from 'date-fns';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { cn } from '../lib/utils';
+import { cn, parseToLocalDate } from '../lib/utils';
 
 export function DataManagement() {
   const navigate = useNavigate();
@@ -53,7 +53,7 @@ export function DataManagement() {
         }
         
         return {
-          Date: format(new Date(t.date), 'yyyy-MM-dd HH:mm:ss'),
+          Date: format(parseToLocalDate(t.date), 'yyyy-MM-dd HH:mm:ss'),
           Type: t.type || '',
           Item: itemName,
           Sales: t.sales || 0,
