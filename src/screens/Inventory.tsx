@@ -1052,7 +1052,7 @@ export function Inventory() {
 
                 <div className="text-right flex flex-col items-end">
                   <div className="font-bold text-[15px] leading-tight text-gray-900 dark:text-white">
-                    {formatCurrency(p.price || 0)}
+                    {p.variants && p.variants.length > 0 ? "Select category" : formatCurrency(p.price || 0)}
                   </div>
                   <div className="text-[10px] text-gray-400 dark:text-gray-500 tracking-[0.1em] font-bold mt-1">
                     PRICE

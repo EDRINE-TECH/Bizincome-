@@ -723,7 +723,9 @@ export function SaleScreen() {
                   >
                      <p className="font-bold text-gray-900 text-sm flex-1 leading-snug break-words pr-2">{p.name}</p>
                      <div className="mt-auto space-y-1">
-                       <p className="text-blue-600 font-black text-sm">UGX {(p.price || 0).toLocaleString()}</p>
+                       <p className="text-blue-600 font-black text-sm">
+                         {p.variants && p.variants.length > 0 ? "Select category" : `UGX ${(p.price || 0).toLocaleString()}`}
+                       </p>
                        <p className="text-[10px] font-bold text-gray-400">Stock: {p.stock}</p>
                      </div>
                      {isSelected && (

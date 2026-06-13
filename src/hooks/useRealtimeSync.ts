@@ -1,18 +1,35 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { useAppStore } from '../store/useStore';
 
 export function useRealtimeSync() {
   const { pullFromCloud, currentUser } = useAppStore();
+  const hasPulled = useRef(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured() || !currentUser) return;
 
-    // Disabled aggressive Realtime full-pull sync to prevent lag and infinite loops.
-    // Sync will happen on startup/login and can be triggered manually.
+    // Pull from cloud once on app startup
+    if (!hasPulled.current) {
+      hasPulled.current = true;
+      pullFromCloud().catch(err => console.error("Initial pull error:", err));
+    }
+
+    // Subscribe to any changes across the public schema
+    const channel = supabase.channel('schema-db-changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public' },
+        (payload) => {
+           console.log('Realtime change received!', payload);
+           // Slight debounce could be used, but merging handles it safely.
+           pullFromCloud().catch(err => console.error("Realtime pull error:", err));
+        }
+      )
+      .subscribe();
 
     return () => {
-      // Cleanup
+      supabase.removeChannel(channel);
     };
   }, [pullFromCloud, currentUser]);
 }
