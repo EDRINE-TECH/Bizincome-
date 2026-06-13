@@ -3,10 +3,18 @@ export const generateActivationCode = async (expiry: string, plan: string) => {
   return "ACT-" + Math.random().toString(36).slice(2, 8).toUpperCase();
 };
 
-export const verifyActivationCode = async (code: string) => {
+export const verifyActivationCode = async (code: string, currentBusinessId?: string) => {
   try {
-    const payloadStr = atob(code);
+    const payloadStr = atob(code.trim());
     const payload = JSON.parse(payloadStr);
+
+    // If the activation code contains a business ID and a current business ID is provided, check for a match
+    if (payload.bId && currentBusinessId) {
+      if (payload.bId.trim().toUpperCase() !== currentBusinessId.trim().toUpperCase()) {
+        return false; // Code belongs to another business!
+      }
+    }
+
     return true;
   } catch (e) {
     return false; // Invalid code format

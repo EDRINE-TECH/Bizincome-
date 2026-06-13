@@ -48,6 +48,14 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
         return;
       }
 
+      const currentBusinessId = useAppStore.getState().currentBusiness?.id;
+      if (payload.bId && currentBusinessId) {
+        if (payload.bId.trim().toUpperCase() !== currentBusinessId.trim().toUpperCase()) {
+          setError('This activation code is for a different business. Code cannot be shared across businesses.');
+          return;
+        }
+      }
+
       const expiresAt = payload.exp || new Date(payload.ts).getTime() + 30 * 24 * 60 * 60 * 1000; // fallback to 30 days if no exp
 
       localStorage.setItem('biz_activation_code', codeInput.trim());
@@ -55,7 +63,7 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
       updateSettings({
         activationCode: codeInput.trim(),
         activationExpiresAt: expiresAt,
-        planType: payload.p
+        planType: payload.t || payload.p
       });
       setError('');
       handleBack();

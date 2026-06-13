@@ -159,40 +159,42 @@ export function Settings() {
 
   const handleUpdateActivationCode = async () => {
     if (!newActivationCode.trim()) return;
-    const res = await verifyActivationCode(newActivationCode.trim());
-    if (res) {
-      try {
-        const decoded = atob(newActivationCode.trim());
-        const payload = JSON.parse(decoded);
+    try {
+      const decoded = atob(newActivationCode.trim());
+      const payload = JSON.parse(decoded);
 
-        if (payload.codeExp && Date.now() > payload.codeExp) {
-          alert('This activation code has expired (30m limit). Please request a new one.');
+      if (payload.bId && currentBusiness?.id) {
+        if (payload.bId.trim().toUpperCase() !== currentBusiness.id.trim().toUpperCase()) {
+          alert('This activation code belongs to a different business. Activation codes cannot be shared between different businesses.');
           return;
         }
-
-        if (payload.exp && Date.now() > payload.exp) {
-          alert('The subscription duration for this code is already in the past.');
-          return;
-        }
-
-        const expiresAt = payload.exp || new Date(payload.ts).getTime() + 30 * 24 * 60 * 60 * 1000;
-
-        localStorage.setItem('biz_activation_code', newActivationCode.trim());
-        localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
-        
-        updateSettings({
-          activationCode: newActivationCode.trim(),
-          activationExpiresAt: expiresAt,
-          planType: payload.t || payload.p
-        });
-
-        alert('Activation code updated successfully and business upgraded!');
-        setNewActivationCode('');
-      } catch (e) {
-        alert('Error parsing activation code data.');
       }
-    } else {
-      alert('Invalid activation code.');
+
+      if (payload.codeExp && Date.now() > payload.codeExp) {
+        alert('This activation code has expired (30m limit). Please request a new one.');
+        return;
+      }
+
+      if (payload.exp && Date.now() > payload.exp) {
+        alert('The subscription duration for this code is already in the past.');
+        return;
+      }
+
+      const expiresAt = payload.exp || new Date(payload.ts).getTime() + 30 * 24 * 60 * 60 * 1000;
+
+      localStorage.setItem('biz_activation_code', newActivationCode.trim());
+      localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
+      
+      updateSettings({
+        activationCode: newActivationCode.trim(),
+        activationExpiresAt: expiresAt,
+        planType: payload.t || payload.p
+      });
+
+      alert('Activation code updated successfully and business upgraded!');
+      setNewActivationCode('');
+    } catch (e) {
+      alert('Invalid activation code or error parsing activation code data.');
     }
   };
 
@@ -241,10 +243,29 @@ export function Settings() {
                   : 'Action Required'
               }</span>
             </div>
+
+            <div className="pt-2 border-t border-gray-100 dark:border-gray-800/80">
+              <label className="block text-[13px] text-gray-500 mb-2 font-semibold">
+                Upgrade Activation Code
+              </label>
+              <textarea
+                value={newActivationCode}
+                onChange={(e) => setNewActivationCode(e.target.value)}
+                className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 font-mono text-[11px] h-20 outline-none resize-none leading-relaxed text-gray-800 dark:text-gray-200"
+                placeholder="Paste your generated license code here..."
+              />
+              <button
+                onClick={handleUpdateActivationCode}
+                disabled={!newActivationCode.trim()}
+                className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold py-2.5 px-4 rounded-xl transition-all shadow-sm mt-2 flex items-center justify-center text-xs"
+              >
+                Apply Upgrade Code
+              </button>
+            </div>
           </div>
 
           <div className="bg-gray-50 dark:bg-gray-800/50 -mx-5 -mb-5 px-5 py-6 space-y-4 border-t border-gray-100 dark:border-gray-800 rounded-b-[1.25rem]">
-            <div className="w-full text-center text-[14px] text-gray-500 mt-4 pb-2">
+            <div className="w-full text-center text-[14px] text-gray-500 mt-2 pb-2">
               Please contact app Admin for activation
             </div>
           </div>

@@ -318,7 +318,25 @@ export async function uploadBusinessLogo(businessId: string, file: File): Promis
 export async function pullAllFromSupabase(businessIds: string[] = [], userId: string): Promise<any> {
   if (!isSupabaseConfigured()) return null;
 
-  const validBusinessIds = businessIds || [];
+  const rawBusinessIds = businessIds || [];
+  const validBusinessIds: string[] = [];
+  rawBusinessIds.forEach(id => {
+    if (id) {
+      const trimmed = id.trim();
+      if (!validBusinessIds.includes(trimmed)) {
+        validBusinessIds.push(trimmed);
+      }
+      const lower = trimmed.toLowerCase();
+      if (!validBusinessIds.includes(lower)) {
+        validBusinessIds.push(lower);
+      }
+      const upper = trimmed.toUpperCase();
+      if (!validBusinessIds.includes(upper)) {
+        validBusinessIds.push(upper);
+      }
+    }
+  });
+
   const result: Record<string, any> = {};
 
   try {

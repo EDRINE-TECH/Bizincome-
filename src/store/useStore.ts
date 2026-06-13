@@ -179,9 +179,7 @@ export const useAppStore = create<AppState>()(
 
       setupInitialData: (ownerName, pin, businessName, location, district, startingCapital) => {
         const ownerId = 'OWNER001';
-        const businessId = crypto.randomUUID();
-        const b: Business = { id: businessId, name: businessName, ownerId, location, district, startingCapital };
-        const u: User = { id: ownerId, name: ownerName, role: 'owner', pin: hashPin(pin), businessIds: [businessId] };
+        let businessId = crypto.randomUUID();
 
         // Read the activation code from localStorage
         const storedCode = localStorage.getItem('biz_activation_code') || '';
@@ -193,8 +191,14 @@ export const useAppStore = create<AppState>()(
             const payload = JSON.parse(decoded);
             expiresAt = payload.exp || new Date(payload.ts).getTime() + 30 * 24 * 60 * 60 * 1000;
             planType = payload.t || payload.p;
+            if (payload.bId) {
+              businessId = payload.bId.trim();
+            }
           } catch(e) {}
         }
+
+        const b: Business = { id: businessId, name: businessName, ownerId, location, district, startingCapital };
+        const u: User = { id: ownerId, name: ownerName, role: 'owner', pin: hashPin(pin), businessIds: [businessId] };
 
         const initialSettings = { 
           theme: 'light' as const, 
@@ -891,19 +895,24 @@ export const useAppStore = create<AppState>()(
         }
         return false;
       },
-      joinBusiness: async (businessId: string) => {
+      joinBusiness: async (businessIdInput: string) => {
         try {
+          const businessId = businessIdInput.trim();
           // Allow local testing: if the business is already in local state, we can simulate linking
-          if (get().businesses.some(b => b.id === businessId)) {
+          const matchingLocalBiz = get().businesses.find(b => b.id.toUpperCase() === businessId.toUpperCase());
+          if (matchingLocalBiz) {
+            set({ currentBusiness: matchingLocalBiz });
             return { success: true };
           }
 
           const pulledData = await pullAllFromSupabase([businessId], '');
           if (pulledData && pulledData.businesses && pulledData.businesses.length > 0) {
+            const actualBusinessId = pulledData.businesses[0].id; // The exact casing stored in the database (e.g. lowercase uuid)
+            
             set(prev => {
-              const filterBiz = (items: any[]) => items.filter((x: any) => x.businessId !== businessId);
-              const mergeUsers = [ ...prev.users.filter(u => !(u.businessIds || []).includes(businessId)), ...(pulledData.users || []) ];
-              const newBiz = [ ...prev.businesses.filter(b => b.id !== businessId), ...pulledData.businesses ];
+              const filterBiz = (items: any[]) => items.filter((x: any) => x.businessId?.toUpperCase() !== actualBusinessId.toUpperCase());
+              const mergeUsers = [ ...prev.users.filter(u => !(u.businessIds || []).some((bId: string) => bId.toUpperCase() === actualBusinessId.toUpperCase())), ...(pulledData.users || []) ];
+              const newBiz = [ ...prev.businesses.filter(b => b.id.toUpperCase() !== actualBusinessId.toUpperCase()), ...pulledData.businesses ];
               return {
                 businesses: newBiz,
                 users: mergeUsers,
@@ -920,10 +929,8 @@ export const useAppStore = create<AppState>()(
                 settings: mergeSettings(prev.settings, pulledData.settings),
               };
             });
-            // Automatically set current business if there's no business set
-            if (!get().currentBusiness) {
-              get().setCurrentBusiness(businessId);
-            }
+            // Automatically set current business
+            get().setCurrentBusiness(actualBusinessId);
             return { success: true };
           } else if (pulledData && pulledData.businesses && pulledData.businesses.length === 0) {
             return { success: false, error: "Business ID not found in database. Double check the ID was entered correctly." };
