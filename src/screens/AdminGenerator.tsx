@@ -16,11 +16,18 @@ export function AdminGenerator() {
   const [maxProducts, setMaxProducts] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
   
-  const [customFromDate, setCustomFromDate] = useState('');
-  const [customFromTime, setCustomFromTime] = useState('');
+  const [customFromDate, setCustomFromDate] = useState(() => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  });
+  const [customFromTime, setCustomFromTime] = useState('08:00');
   const [customFromAmPm, setCustomFromAmPm] = useState('AM');
-  const [customToDate, setCustomToDate] = useState('');
-  const [customToTime, setCustomToTime] = useState('');
+  const [customToDate, setCustomToDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  });
+  const [customToTime, setCustomToTime] = useState('05:00');
   const [customToAmPm, setCustomToAmPm] = useState('PM');
   
   const [generatedCode, setGeneratedCode] = useState('');
@@ -109,7 +116,12 @@ export function AdminGenerator() {
       expTimestamp = now.getTime();
     }
 
-    const codeToUse = existingBusinessCodeInput || newBusinessCodeInput;
+    const codeToUse = (existingBusinessCodeInput || newBusinessCodeInput || currentBusiness?.id || '').trim().toUpperCase();
+    if (!codeToUse) {
+      alert("Please provide a business code (or paste an existing/new code, or ensure you are logged in to a business).");
+      return;
+    }
+
     const payload = {
       bId: codeToUse,
       s: shopName,

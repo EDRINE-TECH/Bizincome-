@@ -24,6 +24,20 @@ const mergeData = (local: any[], remote: any[]) => {
   return Array.from(map.values());
 };
 
+const mergeSettings = (prevSettings: any, newSettings: any) => {
+  const merged = { theme: 'light', currency: 'UGX', ...prevSettings, ...newSettings };
+  if (prevSettings?.activationExpiresAt && (!newSettings || !newSettings.activationExpiresAt)) {
+    merged.activationExpiresAt = prevSettings.activationExpiresAt;
+  }
+  if (prevSettings?.activationCode && (!newSettings || !newSettings.activationCode)) {
+    merged.activationCode = prevSettings.activationCode;
+  }
+  if (prevSettings?.planType && (!newSettings || !newSettings.planType)) {
+    merged.planType = prevSettings.planType;
+  }
+  return merged;
+};
+
 interface AppState {
   _hasHydrated: boolean;
   setHasHydrated: (state: boolean) => void;
@@ -220,6 +234,11 @@ export const useAppStore = create<AppState>()(
           get().addAttendance(user.id);
           get().logAction('LOGIN', 'user', user.id, `User ${user.name} logged in`);
 
+          const currentSettings = get().settings;
+          if (activeBiz?.id && currentSettings?.activationExpiresAt) {
+            liveSyncSettingsUpsert(activeBiz.id, currentSettings);
+          }
+
           // Background Pull to download and synchronize multi-device data from Cloud Supabase
           pullAllFromSupabase(safeBusinessIds, user.id).then(pulledData => {
             if (pulledData) {
@@ -236,7 +255,7 @@ export const useAppStore = create<AppState>()(
                 reminders: mergeData(prev.reminders, pulledData.reminders),
                 targets: mergeData(prev.targets, pulledData.targets),
                 discounts: mergeData(prev.discounts, pulledData.discounts),
-                settings: pulledData.settings ? { theme: 'light', currency: 'UGX', ...pulledData.settings } : { theme: 'light', currency: 'UGX' },
+                settings: mergeSettings(prev.settings, pulledData.settings),
               }));
 
               // Refresh active business context based on downloaded profiles
@@ -835,7 +854,7 @@ export const useAppStore = create<AppState>()(
               reminders: mergeData(prev.reminders, pulledData.reminders),
               targets: mergeData(prev.targets, pulledData.targets),
               discounts: mergeData(prev.discounts, pulledData.discounts),
-              settings: pulledData.settings ? { theme: 'light', currency: 'UGX', ...pulledData.settings } : { theme: 'light', currency: 'UGX' },
+              settings: mergeSettings(prev.settings, pulledData.settings),
             }));
             return true;
           }
@@ -870,7 +889,7 @@ export const useAppStore = create<AppState>()(
                 reminders: [ ...filterBiz(prev.reminders), ...(pulledData.reminders || []) ],
                 targets: [ ...filterBiz(prev.targets), ...(pulledData.targets || []) ],
                 discounts: [ ...filterBiz(prev.discounts), ...(pulledData.discounts || []) ],
-                settings: pulledData.settings ? { theme: 'light', currency: 'UGX', ...pulledData.settings } : { theme: 'light', currency: 'UGX' },
+                settings: mergeSettings(prev.settings, pulledData.settings),
               };
             });
             // Automatically set current business if there's no business set
@@ -980,7 +999,7 @@ export const useAppStore = create<AppState>()(
                   reminders: mergeData(prev.reminders, pulledData.reminders),
                   targets: mergeData(prev.targets, pulledData.targets),
                   discounts: mergeData(prev.discounts, pulledData.discounts),
-                  settings: pulledData.settings ? { theme: 'light', currency: 'UGX', ...pulledData.settings } : { theme: 'light', currency: 'UGX' },
+                  settings: mergeSettings(prev.settings, pulledData.settings),
                 }));
                 // Set active business if it was missing before the pull finished
                 const newActiveBiz = get().businesses.find(b => safeBusinessIds.includes(b.id));
@@ -1011,6 +1030,11 @@ export const useAppStore = create<AppState>()(
           set({ currentUser: user, currentBusiness: activeBiz || null });
           get().addAttendance(user.id);
           get().logAction('LOGIN', 'user', user.id, `User ${user.name} logged in via Email`);
+
+          const currentSettings = get().settings;
+          if (activeBiz?.id && currentSettings?.activationExpiresAt) {
+            liveSyncSettingsUpsert(activeBiz.id, currentSettings);
+          }
 
           return { success: true };
         } catch (e: any) {
