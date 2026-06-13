@@ -453,7 +453,7 @@ export function LoginScreen() {
             
             {showNewPinForm ? (
               <form onSubmit={handleNewPinSubmit} className="text-left">
-                <p className="text-gray-500 text-sm mb-4">Set a new 6-digit Master PIN.</p>
+                <p className="text-gray-600 text-sm mb-4 font-medium">Set a new 6-digit Master PIN.</p>
                 <div className="relative mb-4">
                   <input 
                     type={showNewAdminPin ? "text" : "password"} 
@@ -465,13 +465,13 @@ export function LoginScreen() {
                       const val = e.target.value.replace(/\D/g, '');
                       if (val.length <= 6) setNewAdminPin(val);
                     }}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-12 py-3.5 text-center text-xl tracking-widest outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 font-bold" 
+                    className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl px-12 py-3.5 text-center text-2xl tracking-widest outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 font-extrabold placeholder:text-gray-400" 
                     placeholder="••••••"
                   />
                   <button 
                     type="button"
                     onClick={() => setShowNewAdminPin(!showNewAdminPin)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-800 focus:outline-none"
                   >
                     {showNewAdminPin ? <EyeOff size={20} /> : <Eye size={20} />}
                   </button>
@@ -502,41 +502,41 @@ export function LoginScreen() {
                 )}
                 <div className="space-y-4 mb-4">
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-1">Name</label>
+                    <label className="block text-[11px] font-extrabold text-gray-700 uppercase tracking-wider mb-1">Name</label>
                     <input 
                       type="text" 
                       value={forgotName}
                       onChange={e => setForgotName(e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 outline-none focus:border-blue-500 focus:bg-white text-sm" 
+                      className="w-full bg-white border-2 border-gray-300 text-gray-900 font-semibold rounded-xl px-4 py-3 outline-none focus:border-blue-600 focus:bg-white text-base shadow-sm placeholder:text-gray-400" 
                       placeholder="Your Name"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-1">Date</label>
+                    <label className="block text-[11px] font-extrabold text-gray-700 uppercase tracking-wider mb-1">Date</label>
                     <input 
                       type="date" 
                       value={forgotDate}
                       onChange={e => setForgotDate(e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 outline-none focus:border-blue-500 focus:bg-white text-sm" 
+                      className="w-full bg-white border-2 border-gray-300 text-gray-900 font-semibold rounded-xl px-4 py-3 outline-none focus:border-blue-600 focus:bg-white text-base shadow-sm" 
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-1">Company</label>
+                    <label className="block text-[11px] font-extrabold text-gray-700 uppercase tracking-wider mb-1">Company</label>
                     <input 
                       type="text" 
                       value={forgotCompany}
                       onChange={e => setForgotCompany(e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 outline-none focus:border-blue-500 focus:bg-white text-sm" 
+                      className="w-full bg-white border-2 border-gray-300 text-gray-900 font-semibold rounded-xl px-4 py-3 outline-none focus:border-blue-600 focus:bg-white text-base shadow-sm placeholder:text-gray-400" 
                       placeholder="Company Name"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-1">Year</label>
+                    <label className="block text-[11px] font-extrabold text-gray-700 uppercase tracking-wider mb-1">Year</label>
                     <input 
                       type="text" 
                       value={forgotYear}
                       onChange={e => setForgotYear(e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 outline-none focus:border-blue-500 focus:bg-white text-sm" 
+                      className="w-full bg-white border-2 border-gray-300 text-gray-900 font-semibold rounded-xl px-4 py-3 outline-none focus:border-blue-600 focus:bg-white text-base shadow-sm placeholder:text-gray-400" 
                       placeholder="Year"
                     />
                   </div>
@@ -571,13 +571,13 @@ export function LoginScreen() {
                         const val = e.target.value.replace(/\D/g, '');
                         if (val.length <= 6) setAdminPinInput(val);
                       }}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-12 py-3.5 text-center text-xl tracking-widest outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 font-bold" 
+                      className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl px-12 py-3.5 text-center text-2xl tracking-widest outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 font-extrabold placeholder:text-gray-400" 
                       placeholder="••••••"
                     />
                     <button 
                       type="button"
                       onClick={() => setShowAdminPassword(!showAdminPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-800 focus:outline-none"
                     >
                       {showAdminPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                     </button>
@@ -628,12 +628,12 @@ export function LoginScreen() {
               <form onSubmit={handleFpSendCode}>
                 <p className="text-gray-500 text-sm mb-6 text-center">Enter your email and we'll send you a password reset code.</p>
                 <div className="mb-4">
-                  <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Email Address</label>
+                  <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Email Address</label>
                   <input 
                     type="email" 
                     value={fpEmail}
                     onChange={e => setFpEmail(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-blue-500 text-sm" 
+                    className="w-full bg-white border-2 border-gray-300 text-gray-900 font-semibold rounded-xl px-4 py-3.5 outline-none focus:border-blue-600 text-base placeholder:text-gray-400 shadow-sm" 
                     placeholder="name@business.com"
                   />
                 </div>
@@ -651,12 +651,12 @@ export function LoginScreen() {
               <form onSubmit={handleFpVerifyCode}>
                 <p className="text-gray-500 text-sm mb-6 text-center">Enter the security code sent to <strong>{fpEmail}</strong></p>
                 <div className="mb-4">
-                  <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Verification Code</label>
+                  <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Verification Code</label>
                   <input 
                     type="text" 
                     value={fpCode}
                     onChange={e => setFpCode(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-blue-500 text-center tracking-[0.5em] font-bold flex justify-center" 
+                    className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl px-4 py-3.5 outline-none focus:border-blue-600 text-center tracking-[0.5em] font-extrabold flex justify-center text-xl placeholder:text-gray-400 shadow-sm" 
                     placeholder="••••••"
                   />
                 </div>
@@ -675,37 +675,37 @@ export function LoginScreen() {
                 <p className="text-gray-500 text-sm mb-6 text-center">Set your new password.</p>
                 <div className="mb-4 space-y-4">
                   <div className="relative">
-                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">New Password</label>
+                    <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">New Password</label>
                     <input 
                       type={showFpPasswords ? "text" : "password"} 
                       value={fpNewPassword}
                       onChange={e => setFpNewPassword(e.target.value)}
-                      className={`w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 pr-10 outline-none focus:border-blue-500 text-base text-gray-900 placeholder:tracking-normal placeholder:text-gray-400 font-medium ${showFpPasswords ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
+                      className={`w-full bg-white border-2 border-gray-300 rounded-xl px-4 py-3.5 pr-10 outline-none focus:border-blue-600 text-base text-gray-900 placeholder:tracking-normal placeholder:text-gray-400 font-semibold shadow-sm ${showFpPasswords ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
                       placeholder="••••••••"
                       required
                     />
                     <button 
                       type="button" 
                       onClick={() => setShowFpPasswords(!showFpPasswords)}
-                      className="absolute right-4 top-9 text-gray-400 hover:text-gray-600"
+                      className="absolute right-4 top-10 text-gray-500 hover:text-gray-700"
                     >
                       {showFpPasswords ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
                   <div className="relative">
-                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Confirm Password</label>
+                    <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Confirm Password</label>
                     <input 
                       type={showFpPasswords ? "text" : "password"} 
                       value={fpConfirmPassword}
                       onChange={e => setFpConfirmPassword(e.target.value)}
-                      className={`w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 pr-10 outline-none focus:border-blue-500 text-base text-gray-900 placeholder:tracking-normal placeholder:text-gray-400 font-medium ${showFpPasswords ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
+                      className={`w-full bg-white border-2 border-gray-300 rounded-xl px-4 py-3.5 pr-10 outline-none focus:border-blue-600 text-base text-gray-900 placeholder:tracking-normal placeholder:text-gray-400 font-semibold shadow-sm ${showFpPasswords ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
                       placeholder="••••••••"
                       required
                     />
                     <button 
                       type="button" 
                       onClick={() => setShowFpPasswords(!showFpPasswords)}
-                      className="absolute right-4 top-9 text-gray-400 hover:text-gray-600"
+                      className="absolute right-4 top-10 text-gray-500 hover:text-gray-700"
                     >
                       {showFpPasswords ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
@@ -755,21 +755,21 @@ export function LoginScreen() {
         {isLogin ? (
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Business Email</label>
+              <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Business Email</label>
               <div className="relative">
-                <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
                 <input 
                   type="email" 
                   value={loginEmail}
                   onChange={e => setLoginEmail(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl pl-12 pr-4 py-3.5 text-base font-semibold placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 shadow-sm" 
                   placeholder="owner@business.com"
                 />
               </div>
             </div>
             <div>
               <div className="flex justify-between items-center mb-2">
-                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest">Password</label>
+                <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider">Password</label>
                 <button 
                   type="button" 
                   onClick={() => setShowForgotPasswordModal(true)}
@@ -779,18 +779,18 @@ export function LoginScreen() {
                 </button>
               </div>
               <div className="relative">
-                <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
                 <input 
                   type={showPassword ? "text" : "password"} 
                   value={loginPassword}
                   onChange={e => setLoginPassword(e.target.value)}
-                  className={`w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-base text-gray-900 placeholder:tracking-normal placeholder:text-gray-400 outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium ${showPassword ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
+                  className={`w-full bg-white border-2 border-gray-300 rounded-xl pl-12 pr-12 py-3.5 text-base text-gray-900 placeholder:tracking-normal placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 font-semibold shadow-sm ${showPassword ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
                   placeholder="••••••••"
                 />
                 <button 
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -817,46 +817,46 @@ export function LoginScreen() {
         ) : (
           <form onSubmit={handleSignup} className="space-y-4">
             <div>
-              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Business Name</label>
+              <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Business Name</label>
               <div className="relative">
-                <Building2 size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Building2 size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
                 <input 
                   type="text" 
                   value={signupBizName}
                   onChange={e => setSignupBizName(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl pl-12 pr-4 py-3.5 text-base font-semibold placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 shadow-sm" 
                   placeholder="My Business Ltd"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Business Email</label>
+              <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Business Email</label>
               <div className="relative">
-                <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
                 <input 
                   type="email" 
                   value={signupEmail}
                   onChange={e => setSignupEmail(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl pl-12 pr-4 py-3.5 text-base font-semibold placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 shadow-sm" 
                   placeholder="owner@business.com"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Password</label>
+              <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Password</label>
               <div className="relative">
-                <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
                 <input 
                   type={showPassword ? "text" : "password"} 
                   value={signupPassword}
                   onChange={e => setSignupPassword(e.target.value)}
-                  className={`w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-base text-gray-900 placeholder:tracking-normal placeholder:text-gray-400 outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium ${showPassword ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
+                  className={`w-full bg-white border-2 border-gray-300 rounded-xl pl-12 pr-12 py-3.5 text-base text-gray-900 placeholder:tracking-normal placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 font-semibold shadow-sm ${showPassword ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
                   placeholder="Create a strong password"
                 />
                 <button 
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -864,14 +864,14 @@ export function LoginScreen() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">WhatsApp Number</label>
+              <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">WhatsApp Number</label>
               <div className="relative">
-                <Phone size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Phone size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
                 <input 
                   type="tel" 
                   value={signupWhatsapp}
                   onChange={e => setSignupWhatsapp(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                  className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl pl-12 pr-4 py-3.5 text-base font-semibold placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 shadow-sm" 
                   placeholder="+256 123 456 789"
                 />
               </div>
@@ -879,28 +879,28 @@ export function LoginScreen() {
             
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">Location</label>
+                <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Location</label>
                 <div className="relative">
-                  <MapPin size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <MapPin size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
                   <input 
                     type="text" 
                     value={signupLocation}
                     onChange={e => setSignupLocation(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                    className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl pl-12 pr-4 py-3.5 text-base font-semibold placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 shadow-sm" 
                     placeholder="e.g. Kampala Rd"
                   />
                 </div>
               </div>
               
               <div>
-                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-2">District</label>
+                <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">District</label>
                 <div className="relative">
-                  <Map size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Map size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
                   <input 
                     type="text" 
                     value={signupDistrict}
                     onChange={e => setSignupDistrict(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium" 
+                    className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl pl-12 pr-4 py-3.5 text-base font-semibold placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 shadow-sm" 
                     placeholder="e.g. Kampala"
                   />
                 </div>

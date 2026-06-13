@@ -96,7 +96,7 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
                 autoFocus
                 value={adminPinInput}
                 onChange={e => setAdminPinInput(e.target.value)}
-                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3.5 text-center text-xl tracking-widest outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 font-bold mb-4" 
+                className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl px-4 py-3.5 text-center text-2xl tracking-[0.5em] outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 font-extrabold mb-4 placeholder:text-gray-400" 
                 placeholder="••••••"
               />
               <button
@@ -135,7 +135,7 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
             <textarea 
               value={codeInput}
               onChange={(e) => setCodeInput(e.target.value)}
-              className={"w-full px-4 py-3.5 border rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 min-h-[100px] resize-none " + (error ? "border-red-300 bg-red-50" : "border-gray-200 bg-gray-50")}
+              className={"w-full px-4 py-3.5 border-2 rounded-2xl focus:ring-4 focus:ring-blue-100 outline-none transition-shadow text-gray-900 font-semibold min-h-[100px] resize-none " + (error ? "border-red-500 bg-red-50/50" : "border-gray-300 bg-white focus:border-blue-600")}
               placeholder="Paste your activation code here..."
             />
             {error && <p className="text-red-500 text-sm font-medium mt-2">{error}</p>}

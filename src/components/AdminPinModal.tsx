@@ -71,7 +71,7 @@ export function AdminPinModal({ isOpen, onClose, onSuccess, actionText }: AdminP
                 setPin(e.target.value);
                 if (error) setError('');
               }}
-              className="w-full text-center tracking-[1em] text-2xl px-4 py-3 bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-white transition-shadow"
+              className="w-full text-center tracking-[1.1em] text-3xl pl-[1.1em] py-4 bg-white dark:bg-gray-950 border-2 border-gray-300 dark:border-gray-750 rounded-xl focus:outline-none focus:border-red-500 focus:ring-4 focus:ring-red-500/10 text-gray-900 dark:text-white font-extrabold shadow-sm placeholder:text-gray-400"
               placeholder="••••"
             />
             <button
