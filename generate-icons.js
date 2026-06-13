@@ -15,54 +15,20 @@ async function generateAll() {
 
   try {
     let iconBuffer;
-    let sMode = "";
-
-    const svgPath = path.join(PUBLIC_DIR, 'icon.svg');
     const pngPath = path.join(PUBLIC_DIR, 'icon.png');
 
-    // Candidate 1: icon.svg (highly preferred for vector rendering and resolution scaling)
-    if (fs.existsSync(svgPath)) {
+    if (fs.existsSync(pngPath)) {
       try {
-        const buf = fs.readFileSync(svgPath);
-        await sharp(buf).metadata();
-        iconBuffer = buf;
-        sMode = "public/icon.svg (SVG vector)";
-        console.log("🟢 Successfully loaded public/icon.svg as vector source.");
+        iconBuffer = fs.readFileSync(pngPath);
+        await sharp(iconBuffer).metadata();
+        console.log("🟢 Successfully loaded public/icon.png as the main source.");
       } catch (e) {
-        console.warn("⚠️ Could not parse public/icon.svg with sharp:", e.message);
-      }
-    }
-
-    // Candidate 2: icon.png (standard PNG fallback)
-    if (!iconBuffer && fs.existsSync(pngPath)) {
-      try {
-        const buf = fs.readFileSync(pngPath);
-        await sharp(buf).metadata();
-        iconBuffer = buf;
-        sMode = "public/icon.png (PNG image)";
-        console.log("🟢 Successfully loaded public/icon.png as raster source.");
-      } catch (e) {
-        console.warn("⚠️ Could not parse public/icon.png with sharp:", e.message);
-      }
-    }
-
-    // Candidate 3: Indestructible internal fallback SVG representing the beautiful standard brand logo
-    if (!iconBuffer) {
-      try {
-        const buf = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="#000000">
-          <path d="M480 224H32c-17.7 0-32-14.3-32-32s14.3-32 32-32h92.4c-15-4-26.6-15.1-31.5-30.8-.9-3 3.6-5.8 5.7-8.1 11.2-12.8 28-20.9 46.5-20.9h320c18.5 0 35.3 8.1 46.5 20.9 2.1 2.3 6.6 5.1 5.7 8.1-4.9 15.7-16.5 26.8-31.5 30.8H480c17.7 0 32 14.3 32 32s-14.3 32-32 32zm-32 32v192c0 17.7-14.3 32-32 32H96c-17.7 0-32-14.3-32-32V256h384zm-224 88c0-8.8-7.2-16-16-16H160c-8.8 0-16 7.2-16 16v48c0 8.8 7.2 16 16 16h48c8.8 0 16-7.2 16-16v-48z" fill="#2563eb" />
-        </svg>`);
-        await sharp(buf).metadata();
-        iconBuffer = buf;
-        sMode = "Default Inline Brand SVG";
-        console.log("🟢 Successfully loaded default inline brand SVG.");
-      } catch (e) {
-        console.error("❌ Indestructible default inline brand SVG failed to load:", e.message);
+        console.error("❌ Could not parse public/icon.png with sharp:", e.message);
         throw e;
       }
+    } else {
+      throw new Error("❌ public/icon.png source asset is missing!");
     }
-
-    console.log(`✨ Selected source asset: ${sMode}`);
 
     // 1. Generate Standard Icons (preserving beautiful transparency)
     for (const size of standardSizes) {

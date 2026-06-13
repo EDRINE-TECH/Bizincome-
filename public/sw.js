@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bizincome-cache-v1781298231865';
+const CACHE_NAME = 'bizincome-cache-v1781352029552';
 
 const ASSETS_TO_CACHE = [
   '/',
