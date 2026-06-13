@@ -27,17 +27,35 @@ const mergeData = (local: any[], remote: any[]) => {
 const mergeSettings = (prevSettings: any, newSettings: any) => {
   const merged = { theme: 'light', currency: 'UGX', ...prevSettings, ...newSettings };
 
-  const prevExp = prevSettings?.activationExpiresAt || 0;
-  const newExp = newSettings?.activationExpiresAt || 0;
+  let prevTs = 0;
+  try {
+    if (prevSettings?.activationCode) {
+      const p = JSON.parse(atob(prevSettings.activationCode));
+      prevTs = p.ts || 0;
+    }
+  } catch(e) {}
 
-  if (prevExp > newExp) {
-    merged.activationExpiresAt = prevExp;
-    merged.activationCode = prevSettings?.activationCode || merged.activationCode;
-    merged.planType = prevSettings?.planType || merged.planType;
+  let newTs = 0;
+  try {
+    if (newSettings?.activationCode) {
+      const p = JSON.parse(atob(newSettings.activationCode));
+      newTs = p.ts || 0;
+    }
+  } catch(e) {}
+
+  if (prevTs >= newTs && prevSettings?.activationCode) {
+    // Local code is newer or same as remote
+    merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
+    merged.activationCode = prevSettings.activationCode;
+    merged.planType = prevSettings.planType;
+  } else if (newSettings?.activationCode && newTs > prevTs) {
+    // Remote code is newer
+    merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
+    merged.activationCode = newSettings.activationCode;
+    merged.planType = newSettings.planType;
   } else {
-    merged.activationExpiresAt = newExp || merged.activationExpiresAt;
-    merged.activationCode = newSettings?.activationCode || merged.activationCode;
-    merged.planType = newSettings?.planType || merged.planType;
+    // Fallback if no valid codes
+    merged.activationExpiresAt = prevSettings?.activationExpiresAt || newSettings?.activationExpiresAt || 0;
   }
   return merged;
 };
