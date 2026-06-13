@@ -52,7 +52,7 @@ export function Dashboard() {
       case 'Year':
         return { start: startOfYear(now), end: endOfYear(now) };
       case 'Custom': {
-        const selected = new Date(customDate);
+        const selected = customDate ? new Date(`${customDate}T00:00:00`) : new Date();
         if (isNaN(selected.getTime())) {
            return { start: startOfDay(now), end: endOfDay(now) };
         }

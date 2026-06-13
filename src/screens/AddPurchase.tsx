@@ -30,7 +30,7 @@ export function AddPurchase() {
     if (editId) {
       const transactionToEdit = activeTransactions.find(t => t.id === editId);
       if (transactionToEdit) {
-        setDate(transactionToEdit.date);
+        setDate(transactionToEdit.date.includes('T') ? transactionToEdit.date.split('T')[0] : transactionToEdit.date);
         setExpenses(formatCurrencyInput((transactionToEdit.amount || transactionToEdit.expenses || 0).toString()));
         setPaymentType(transactionToEdit.paymentType);
         setNote(transactionToEdit.note || '');
@@ -67,12 +67,20 @@ export function AddPurchase() {
 
     if (expensesNum === 0) return;
 
+    const now = new Date();
+    const timeStr = [
+      now.getHours().toString().padStart(2, '0'),
+      now.getMinutes().toString().padStart(2, '0'),
+      now.getSeconds().toString().padStart(2, '0')
+    ].join(':');
+    const txDateIso = date.includes('T') ? date : new Date(`${date}T${timeStr}`).toISOString();
+
     if (editId) {
       updateTransaction(editId, {
         type: 'purchase',
         amount: expensesNum,
         description: `Purchase: ${category.trim() || 'General'}`,
-        date,
+        date: txDateIso,
         sales: 0,
         expenses: expensesNum,
         paymentType,
@@ -81,14 +89,14 @@ export function AddPurchase() {
         isRecurring,
         recurringFrequency,
         autoDeduct,
-        dueDate: (isRecurring || paymentType === 'credit') ? dueDate : undefined,
+        dueDate: (isRecurring || paymentType === 'credit') && dueDate ? new Date(dueDate).toISOString() : undefined,
       });
     } else {
       addTransaction({
         type: 'purchase',
         amount: expensesNum,
         description: `Purchase: ${category.trim() || 'General'}`,
-        date,
+        date: txDateIso,
         sales: 0,
         expenses: expensesNum,
         paymentType,
@@ -97,7 +105,7 @@ export function AddPurchase() {
         isRecurring,
         recurringFrequency,
         autoDeduct,
-        dueDate: (isRecurring || paymentType === 'credit') ? dueDate : undefined,
+        dueDate: (isRecurring || paymentType === 'credit') && dueDate ? new Date(dueDate).toISOString() : undefined,
       });
     }
 

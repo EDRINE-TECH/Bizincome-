@@ -41,8 +41,11 @@ export function Reports() {
       case 'YEARLY':
         return { start: startOfYear(now), end: endOfYear(now) };
       case 'CUSTOM':
-      default:
-        return { start: startOfDay(new Date(customStart)), end: endOfDay(new Date(customEnd)) };
+      default: {
+        const customStartLocal = customStart ? new Date(`${customStart}T00:00:00`) : now;
+        const customEndLocal = customEnd ? new Date(`${customEnd}T00:00:00`) : now;
+        return { start: startOfDay(customStartLocal), end: endOfDay(customEndLocal) };
+      }
     }
   }, [filterType, customStart, customEnd]);
 

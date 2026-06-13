@@ -269,6 +269,14 @@ export function SaleScreen() {
     const validCart = cart.filter(c => Number(c.quantity) > 0);
     if (validCart.length === 0) return;
     
+    const now = new Date();
+    const timeStr = [
+      now.getHours().toString().padStart(2, '0'),
+      now.getMinutes().toString().padStart(2, '0'),
+      now.getSeconds().toString().padStart(2, '0')
+    ].join(':');
+    const txDateIso = new Date(`${saleDate}T${timeStr}`).toISOString();
+
     if (paymentType === 'credit') {
       if (!customerName.trim() || !dueDate) {
         alert('Please enter customer name and due date for credit sales.');
@@ -283,7 +291,7 @@ export function SaleScreen() {
         amount: total,
         totalCost: total,
         status: 'unpaid',
-        date: new Date(`${saleDate}T${new Date().toISOString().split('T')[1]}`).toISOString(),
+        date: txDateIso,
         dueDate: new Date(dueDate).toISOString(),
         product: validCart.map(c => c.product.name).join(', ')
       });
@@ -292,7 +300,7 @@ export function SaleScreen() {
     const tx = addTransaction({
       type: 'sale',
       amount: total,
-      date: new Date(`${saleDate}T${new Date().toISOString().split('T')[1]}`).toISOString(),
+      date: txDateIso,
       description: `Sale of ${validCart.length} items${appliedDiscountName ? ` (Discount: ${appliedDiscountName})` : ''}`,
       sales: total,
       expenses: 0,
