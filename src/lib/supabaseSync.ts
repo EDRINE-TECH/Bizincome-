@@ -319,47 +319,53 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
   if (!isSupabaseConfigured()) return null;
 
   const validBusinessIds = businessIds || [];
-
   const result: Record<string, any> = {};
 
   try {
+    const promises: any[] = [];
+
     // 1. Fetch businesses matching our IDs
-    const { data: bData, error: bErr } = await supabase
+    const fetchBusinesses = supabase
       .from('businesses')
       .select('*')
-      .in('id', validBusinessIds);
-
-    if (bErr) {
-      console.error("Supabase fetch businesses error:", bErr);
-      const msg = bErr.message || "Failed to fetch business data";
-      throw new Error(msg.includes("Failed to fetch") ? "Network error: Unable to connect to the cloud database. Please check your internet connection." : msg);
-    }
-
-    if (bData) {
-      result.businesses = bData.map(r => fromDbRecord('businesses', r));
-    }
+      .in('id', validBusinessIds)
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("Supabase fetch businesses error:", error);
+          const msg = error.message || "Failed to fetch business data";
+          throw new Error(msg.includes("Failed to fetch") ? "Network error: Unable to connect to the cloud database. Please check your internet connection." : msg);
+        }
+        if (data) {
+          result.businesses = data.map(r => fromDbRecord('businesses', r));
+        }
+      });
+    promises.push(fetchBusinesses);
 
     // 2. Fetch all users associated with these businesses
-    const { data: uData, error: uErr } = await supabase
+    const fetchUsers = supabase
       .from('users')
-      .select('*');
-
-    if (!uErr && uData) {
-      result.users = uData.map(r => fromDbRecord('users', r));
-    }
+      .select('*')
+      .then(({ data, error }) => {
+        if (!error && data) {
+          result.users = data.map(r => fromDbRecord('users', r));
+        }
+      });
+    promises.push(fetchUsers);
 
     // 3. Keep business-specific relational data
     for (const [storeKey, mapping] of Object.entries(TABLE_MAPPINGS)) {
       if (storeKey === 'users' || storeKey === 'businesses' || storeKey === 'transactions') continue;
 
-      const { data, error } = await supabase
+      const fetchRelational = supabase
         .from(mapping.table)
         .select('*')
-        .in('business_id', validBusinessIds);
-
-      if (!error && data) {
-         result[storeKey] = data.map(r => fromDbRecord(storeKey, r));
-      }
+        .in('business_id', validBusinessIds)
+        .then(({ data, error }) => {
+          if (!error && data) {
+            result[storeKey] = data.map(r => fromDbRecord(storeKey, r));
+          }
+        });
+      promises.push(fetchRelational);
     }
 
     // 3.5 Pull transactions from the 4 distinct tables
@@ -369,33 +375,52 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
       { type: 'return_inwards', table: 'returns_inwards' },
       { type: 'return_outwards', table: 'returns_outwards' }
     ];
-    let allTxs: any[] = [];
-    for (const tx of txTables) {
-      const { data, error } = await supabase.from(tx.table).select('*').in('business_id', validBusinessIds);
-      if (!error && data) {
-         const mapped = data.map(r => {
-             const m = fromDbRecord('transactions', r);
-             m.type = tx.type;
-             return m;
-         });
-         allTxs = allTxs.concat(mapped);
-      }
-    }
-    if (allTxs.length > 0) {
-      result.transactions = allTxs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }
+
+    const txResults: { type: string; data: any[] }[] = [];
+    txTables.forEach((tx) => {
+      const fetchTx = supabase
+        .from(tx.table)
+        .select('*')
+        .in('business_id', validBusinessIds)
+        .then(({ data, error }) => {
+          if (!error && data) {
+            txResults.push({ type: tx.type, data });
+          }
+        });
+      promises.push(fetchTx);
+    });
 
     // 4. Load app settings for the primary business
     if (validBusinessIds.length > 0) {
-      const { data: sData, error: sErr } = await supabase
+      const fetchSettings = supabase
         .from('app_settings')
         .select('*')
         .eq('business_id', validBusinessIds[0])
-        .single();
+        .single()
+        .then(({ data, error }) => {
+          if (!error && data) {
+            result.settings = data.settings_data;
+          }
+        });
+      promises.push(fetchSettings);
+    }
 
-      if (!sErr && sData) {
-        result.settings = sData.settings_data;
-      }
+    // Await all network queries concurrently
+    await Promise.all(promises);
+
+    // Sort and store computed transaction data
+    let allTxs: any[] = [];
+    txResults.forEach(txRes => {
+      const mapped = txRes.data.map(r => {
+        const m = fromDbRecord('transactions', r);
+        m.type = txRes.type;
+        return m;
+      });
+      allTxs = allTxs.concat(mapped);
+    });
+
+    if (allTxs.length > 0) {
+      result.transactions = allTxs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }
 
     return result;

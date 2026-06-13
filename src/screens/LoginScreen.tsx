@@ -4,6 +4,7 @@ import { Building2, Mail, Lock, LogIn, UserPlus, EyeOff, Eye, ShieldAlert, Key, 
 import { useNavigate } from "react-router-dom";
 import { hashPin } from "../lib/auth";
 import { supabase } from "../lib/supabase";
+import { motion } from "motion/react";
 
 export function LoginScreen() {
   const { loginWithEmail, signupWithEmail, addBusiness, addUser, updateSettings, verifyAdminPin, getBusinessCode, updateAdminPin } = useAppStore();
@@ -298,6 +299,7 @@ export function LoginScreen() {
                 </div>
                 
                 <button
+                  type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(generatedExistingCode);
                     setCopied(true);
@@ -309,22 +311,61 @@ export function LoginScreen() {
                   {copied ? 'Copied!' : 'Copy Code'}
                 </button>
 
-                <div className="border-t border-gray-100 pt-6 mb-6">
-                  <p className="text-gray-900 font-bold mb-2">Activate Device</p>
-                  <p className="text-gray-500 text-xs mb-4">Paste the activation code securely provided by your admin below.</p>
-                  <div className="relative mb-4">
-                    <Key size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input 
-                      type="text" 
-                      value={deviceActivationCode}
-                      onChange={e => setDeviceActivationCode(e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3 text-[14px] outline-none focus:border-blue-500 focus:bg-white transition-colors" 
-                      placeholder="Paste activation code..."
-                    />
+                <div className="border-t border-gray-100 pt-6 mb-6 space-y-4">
+                  <div>
+                    <p className="text-gray-900 font-bold">Activate Device</p>
+                    <p className="text-gray-500 text-xs">Verify your login details and paste the activation code securely provided by your admin below.</p>
                   </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Owner / Staff Email</label>
+                    <div className="relative">
+                      <Mail size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                      <input 
+                        type="email" 
+                        value={existingEmail}
+                        onChange={e => setExistingEmail(e.target.value)}
+                        className="w-full bg-white border-2 border-gray-300 rounded-xl pl-10 pr-4 py-2.5 text-sm font-semibold outline-none focus:border-blue-600 shadow-sm transition-colors text-gray-900" 
+                        placeholder="owner@business.com"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Password</label>
+                    <div className="relative">
+                      <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                      <input 
+                        type="password" 
+                        value={existingPassword}
+                        onChange={e => setExistingPassword(e.target.value)}
+                        className="w-full bg-white border-2 border-gray-300 rounded-xl pl-10 pr-4 py-2.5 text-sm font-semibold outline-none focus:border-blue-600 shadow-sm transition-colors text-gray-900" 
+                        placeholder="••••••••"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Activation Code</label>
+                    <div className="relative">
+                      <Key size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                      <input 
+                        type="text" 
+                        value={deviceActivationCode}
+                        onChange={e => setDeviceActivationCode(e.target.value)}
+                        className="w-full bg-white border-2 border-gray-300 rounded-xl pl-12 pr-4 py-3 text-sm font-semibold outline-none focus:border-blue-600 transition-colors text-gray-950 shadow-sm" 
+                        placeholder="Paste activation code..."
+                      />
+                    </div>
+                  </div>
+
                   <button
                     onClick={async () => {
                       setErrorMsg('');
+                      if (!existingEmail.trim() || !existingPassword.trim()) {
+                        setErrorMsg('Please confirm your Email and Password');
+                        return;
+                      }
                       if (!deviceActivationCode.trim()) {
                         setErrorMsg('Please paste the activation code');
                         return;
@@ -338,7 +379,6 @@ export function LoginScreen() {
                             setLoading(false);
                             return;
                           }
-                          // Wait! We should also check if the subscription itself is expired before accepting it!
                           if (decoded.exp && Date.now() > decoded.exp) {
                             setErrorMsg('The subscription duration for this code is already in the past.');
                             setLoading(false);
@@ -390,32 +430,38 @@ export function LoginScreen() {
                 
                 <form onSubmit={handleGenerateExistingCode}>
                   <div className="space-y-4 mb-6">
-                    <div className="relative">
-                      <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                      <input 
-                        type="email" 
-                        value={existingEmail}
-                        onChange={e => setExistingEmail(e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-4 py-3.5 text-[15px] outline-none focus:border-blue-500 focus:bg-white transition-colors" 
-                        placeholder="Owner Email"
-                      />
+                    <div>
+                      <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Business Email</label>
+                      <div className="relative">
+                        <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                        <input 
+                          type="email" 
+                          value={existingEmail}
+                          onChange={e => setExistingEmail(e.target.value)}
+                          className="w-full bg-white border-2 border-gray-300 text-gray-950 rounded-xl pl-12 pr-4 py-3 text-base font-semibold placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 shadow-sm" 
+                          placeholder="owner@business.com"
+                        />
+                      </div>
                     </div>
-                    <div className="relative">
-                      <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                      <input 
-                        type={showExistingPassword ? "text" : "password"} 
-                        value={existingPassword}
-                        onChange={e => setExistingPassword(e.target.value)}
-                        className={`w-full bg-gray-50 border border-gray-200 rounded-xl pl-12 pr-12 py-3.5 text-base text-gray-900 placeholder:tracking-normal placeholder:text-gray-400 outline-none focus:border-blue-500 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-500/10 font-medium ${showExistingPassword ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
-                        placeholder="Password"
-                      />
-                      <button 
-                        type="button"
-                        onClick={() => setShowExistingPassword(!showExistingPassword)}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
-                      >
-                        {showExistingPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
+                    <div>
+                      <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Password</label>
+                      <div className="relative">
+                        <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                        <input 
+                          type={showExistingPassword ? "text" : "password"} 
+                          value={existingPassword}
+                          onChange={e => setExistingPassword(e.target.value)}
+                          className={`w-full bg-white border-2 border-gray-300 text-gray-950 rounded-xl pl-12 pr-12 py-3 text-base placeholder:tracking-normal placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 font-semibold shadow-sm ${showExistingPassword ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
+                          placeholder="••••••••"
+                        />
+                        <button 
+                          type="button"
+                          onClick={() => setShowExistingPassword(!showExistingPassword)}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
+                        >
+                          {showExistingPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <button
@@ -424,7 +470,10 @@ export function LoginScreen() {
                     className="w-full bg-gray-900 hover:bg-black text-white font-bold py-3.5 rounded-xl shadow-lg active:scale-[0.98] transition-all disabled:opacity-70 flex justify-center items-center gap-2"
                   >
                     {loading ? (
-                      <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
+                      <>
+                        <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
+                        Getting Code...
+                      </>
                     ) : 'Get Business Code'}
                   </button>
                 </form>
@@ -724,7 +773,12 @@ export function LoginScreen() {
         </div>
       )}
 
-      <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-sm border border-gray-100">
+      <motion.div 
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
+        className="max-w-md w-full bg-white rounded-3xl p-8 shadow-sm border border-gray-100"
+      >
         <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-6 transform -rotate-3">
           <Building2 size={32} />
         </div>
@@ -926,7 +980,7 @@ export function LoginScreen() {
             </button>
           </form>
         )}
-      </div>
+      </motion.div>
 
       <div className="mt-8 flex justify-center px-4">
         <button

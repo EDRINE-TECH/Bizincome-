@@ -1054,8 +1054,8 @@ export const useAppStore = create<AppState>()(
                      businessIds: data.business_ids || []
                    };
                 }
-                // Immediately sign out to not leave an orphan session
-                await supabase.auth.signOut();
+                // Immediately sign out in the background to not block the main thread
+                supabase.auth.signOut().catch(err => console.warn("Supabase background signout failed:", err));
               }
             } catch (e: any) {
                console.warn("Exception during Supabase auth:", e);
