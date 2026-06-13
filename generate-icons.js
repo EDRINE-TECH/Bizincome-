@@ -14,20 +14,68 @@ async function generateAll() {
   console.log('🚀 Starting PWA assets generation using custom brand logo (icon.png)...');
 
   try {
-    const iconSourcePath = path.join(PUBLIC_DIR, 'icon.png');
-    if (!fs.existsSync(iconSourcePath)) {
-      console.error('❌ icon.png not found! Please make sure the logo is placed in public/icon.png');
-      return;
+    let iconBuffer;
+    let sMode = "";
+
+    const svgPath = path.join(PUBLIC_DIR, 'icon.svg');
+    const pngPath = path.join(PUBLIC_DIR, 'icon.png');
+
+    // Candidate 1: icon.svg (highly preferred for vector rendering and resolution scaling)
+    if (fs.existsSync(svgPath)) {
+      try {
+        const buf = fs.readFileSync(svgPath);
+        await sharp(buf).metadata();
+        iconBuffer = buf;
+        sMode = "public/icon.svg (SVG vector)";
+        console.log("🟢 Successfully loaded public/icon.svg as vector source.");
+      } catch (e) {
+        console.warn("⚠️ Could not parse public/icon.svg with sharp:", e.message);
+      }
     }
+
+    // Candidate 2: icon.png (standard PNG fallback)
+    if (!iconBuffer && fs.existsSync(pngPath)) {
+      try {
+        const buf = fs.readFileSync(pngPath);
+        await sharp(buf).metadata();
+        iconBuffer = buf;
+        sMode = "public/icon.png (PNG image)";
+        console.log("🟢 Successfully loaded public/icon.png as raster source.");
+      } catch (e) {
+        console.warn("⚠️ Could not parse public/icon.png with sharp:", e.message);
+      }
+    }
+
+    // Candidate 3: Indestructible internal fallback SVG representing the beautiful standard brand logo
+    if (!iconBuffer) {
+      try {
+        const buf = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="#000000">
+          <path d="M480 224H32c-17.7 0-32-14.3-32-32s14.3-32 32-32h92.4c-15-4-26.6-15.1-31.5-30.8-.9-3 3.6-5.8 5.7-8.1 11.2-12.8 28-20.9 46.5-20.9h320c18.5 0 35.3 8.1 46.5 20.9 2.1 2.3 6.6 5.1 5.7 8.1-4.9 15.7-16.5 26.8-31.5 30.8H480c17.7 0 32 14.3 32 32s-14.3 32-32 32zm-32 32v192c0 17.7-14.3 32-32 32H96c-17.7 0-32-14.3-32-32V256h384zm-224 88c0-8.8-7.2-16-16-16H160c-8.8 0-16 7.2-16 16v48c0 8.8 7.2 16 16 16h48c8.8 0 16-7.2 16-16v-48z" fill="#2563eb" />
+        </svg>`);
+        await sharp(buf).metadata();
+        iconBuffer = buf;
+        sMode = "Default Inline Brand SVG";
+        console.log("🟢 Successfully loaded default inline brand SVG.");
+      } catch (e) {
+        console.error("❌ Indestructible default inline brand SVG failed to load:", e.message);
+        throw e;
+      }
+    }
+
+    console.log(`✨ Selected source asset: ${sMode}`);
 
     // 1. Generate Standard Icons (preserving beautiful transparency)
     for (const size of standardSizes) {
       const destPath = path.join(PUBLIC_DIR, `icon-${size}x${size}.png`);
       console.log(`Generating standard icon: ${size}x${size} -> ${destPath}`);
-      await sharp(iconSourcePath)
-        .resize(size, size)
-        .png()
-        .toFile(destPath);
+      try {
+        await sharp(iconBuffer)
+          .resize(size, size)
+          .png()
+          .toFile(destPath);
+      } catch (err) {
+        console.error(`❌ Failed to write standard icon: ${size}x${size} -> ${destPath}`, err);
+      }
     }
 
     // 2. Generate Maskable Icons (adding a flat high-contrast white background so they look outstanding on all platforms)
@@ -35,33 +83,46 @@ async function generateAll() {
       const destPath = path.join(PUBLIC_DIR, `maskable-icon-${size}x${size}.png`);
       console.log(`Generating maskable icon: ${size}x${size} -> ${destPath}`);
       
-      // Compute the actual icon size within the maskable safe-zone (approx 75% of total size with padding)
-      const paddingSize = Math.round(size * 0.70);
-      const iconBuffer = await sharp(iconSourcePath)
-        .resize(paddingSize, paddingSize)
-        .toBuffer();
+      try {
+        // Compute the actual icon size within the maskable safe-zone (approx 70% of total size with padding)
+        const paddingSize = Math.round(size * 0.70);
+        const compositeIconBuffer = await sharp(iconBuffer)
+          .resize(paddingSize, paddingSize)
+          .png()
+          .toBuffer();
 
-      await sharp({
-        create: {
-          width: size,
-          height: size,
-          channels: 4,
-          background: '#ffffff'
-        }
-      })
-        .composite([{ input: iconBuffer, gravity: 'center' }])
-        .png()
-        .toFile(destPath);
+        await sharp({
+          create: {
+            width: size,
+            height: size,
+            channels: 4,
+            background: '#ffffff'
+          }
+        })
+          .composite([{ input: compositeIconBuffer, gravity: 'center' }])
+          .png()
+          .toFile(destPath);
+      } catch (err) {
+        console.error(`❌ Failed to write maskable icon: ${size}x${size} -> ${destPath}`, err);
+      }
     }
 
     // Also update favicon icons from the branding logo
     const fav16 = path.join(PUBLIC_DIR, 'favicon-16x16.png');
     console.log(`Generating favicon-16x16.png -> ${fav16}`);
-    await sharp(iconSourcePath).resize(16, 16).png().toFile(fav16);
+    try {
+      await sharp(iconBuffer).resize(16, 16).png().toFile(fav16);
+    } catch (err) {
+      console.error(`❌ Failed to write favicon-16x16.png`, err);
+    }
 
     const fav32 = path.join(PUBLIC_DIR, 'favicon-32x32.png');
     console.log(`Generating favicon-32x32.png -> ${fav32}`);
-    await sharp(iconSourcePath).resize(32, 32).png().toFile(fav32);
+    try {
+      await sharp(iconBuffer).resize(32, 32).png().toFile(fav32);
+    } catch (err) {
+      console.error(`❌ Failed to write favicon-32x32.png`, err);
+    }
 
     // 3. Generate Screenshots from SVGs if files are missing or we want to overwrite them
     const desktopPath = path.join(PUBLIC_DIR, 'screenshot-desktop.png');
