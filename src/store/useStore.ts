@@ -164,11 +164,12 @@ export const useAppStore = create<AppState>()(
         const businessId = crypto.randomUUID();
         const b: Business = { id: businessId, name: businessName, ownerId, location, district, startingCapital };
         const u: User = { id: ownerId, name: ownerName, role: 'owner', pin: hashPin(pin), businessIds: [businessId] };
-        set({ businesses: [b], users: [u], currentBusiness: b, currentUser: u });
+        set({ businesses: [b], users: [u], currentBusiness: b, currentUser: u, settings: { theme: 'light', currency: 'UGX' } });
         
         // Async live sync to Cloud Database
         liveSyncUpsert('users', u);
         liveSyncUpsert('businesses', b);
+        liveSyncSettingsUpsert(businessId, { theme: 'light', currency: 'UGX' });
       },
 
       recoverAdminUser: () => {
@@ -235,7 +236,7 @@ export const useAppStore = create<AppState>()(
                 reminders: mergeData(prev.reminders, pulledData.reminders),
                 targets: mergeData(prev.targets, pulledData.targets),
                 discounts: mergeData(prev.discounts, pulledData.discounts),
-                settings: pulledData.settings || prev.settings,
+                settings: pulledData.settings ? { theme: 'light', currency: 'UGX', ...pulledData.settings } : { theme: 'light', currency: 'UGX' },
               }));
 
               // Refresh active business context based on downloaded profiles
@@ -834,7 +835,7 @@ export const useAppStore = create<AppState>()(
               reminders: mergeData(prev.reminders, pulledData.reminders),
               targets: mergeData(prev.targets, pulledData.targets),
               discounts: mergeData(prev.discounts, pulledData.discounts),
-              settings: pulledData.settings || prev.settings,
+              settings: pulledData.settings ? { theme: 'light', currency: 'UGX', ...pulledData.settings } : { theme: 'light', currency: 'UGX' },
             }));
             return true;
           }
@@ -869,7 +870,7 @@ export const useAppStore = create<AppState>()(
                 reminders: [ ...filterBiz(prev.reminders), ...(pulledData.reminders || []) ],
                 targets: [ ...filterBiz(prev.targets), ...(pulledData.targets || []) ],
                 discounts: [ ...filterBiz(prev.discounts), ...(pulledData.discounts || []) ],
-                settings: pulledData.settings || prev.settings,
+                settings: pulledData.settings ? { theme: 'light', currency: 'UGX', ...pulledData.settings } : { theme: 'light', currency: 'UGX' },
               };
             });
             // Automatically set current business if there's no business set
@@ -979,7 +980,7 @@ export const useAppStore = create<AppState>()(
                   reminders: mergeData(prev.reminders, pulledData.reminders),
                   targets: mergeData(prev.targets, pulledData.targets),
                   discounts: mergeData(prev.discounts, pulledData.discounts),
-                  settings: pulledData.settings || prev.settings,
+                  settings: pulledData.settings ? { theme: 'light', currency: 'UGX', ...pulledData.settings } : { theme: 'light', currency: 'UGX' },
                 }));
                 // Set active business if it was missing before the pull finished
                 const newActiveBiz = get().businesses.find(b => safeBusinessIds.includes(b.id));
@@ -1138,6 +1139,12 @@ export const useAppStore = create<AppState>()(
             district: cleanDistrict,
             whatsapp: cleanWhatsapp
           });
+
+          // Establish clean, light theme settings natively for the new user/business
+          set({ settings: { theme: 'light', currency: 'UGX' } });
+          if (isSupabaseConfigured()) {
+            liveSyncSettingsUpsert(newBizId, { theme: 'light', currency: 'UGX' });
+          }
           
           return { success: true };
         } catch (e: any) {
