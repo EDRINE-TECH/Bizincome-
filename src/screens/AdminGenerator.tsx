@@ -41,6 +41,20 @@ export function AdminGenerator() {
     }
   };
 
+  const getCorrectTime24 = (timeStr: string, ampm: string): { hour: number; minute: number } => {
+    const [hStr, mStr] = (timeStr || '12:00').split(':');
+    let hour = parseInt(hStr, 10);
+    if (isNaN(hour)) hour = 12;
+    let minute = parseInt(mStr, 10);
+    if (isNaN(minute)) minute = 0;
+
+    hour = hour % 12;
+    if (ampm === 'PM') {
+      hour += 12;
+    }
+    return { hour, minute };
+  };
+
   const handleGenerate = () => {
     let finalDuration = duration;
     let finalExpiryText = '';
@@ -48,9 +62,8 @@ export function AdminGenerator() {
     const now = new Date();
     
     if (duration === 'Daily') {
-      let [h, m] = dailyTime.split(':');
-      let th24 = parseInt(h, 10) || 0;
-      m = m || '00';
+      const { hour: th24, minute: tmVal } = getCorrectTime24(dailyTime, dailyAmPm);
+      const m = tmVal.toString().padStart(2, '0');
       
       let ampm = th24 >= 12 ? 'PM' : 'AM';
       let hours = th24 % 12;
@@ -61,19 +74,17 @@ export function AdminGenerator() {
 
       // Expire tomorrow at specified time
       now.setDate(now.getDate() + 1);
-      now.setHours(th24, parseInt(m, 10) || 0, 0, 0);
+      now.setHours(th24, tmVal, 0, 0);
       expTimestamp = now.getTime();
     } else if (duration === 'Custom Date') {
-      let [fh, fm] = (customFromTime || '12:00').split(':');
-      let fth24 = parseInt(fh, 10) || 0;
-      fm = fm || '00';
+      const { hour: fth24, minute: ftmVal } = getCorrectTime24(customFromTime, customFromAmPm);
+      let fm = ftmVal.toString().padStart(2, '0');
       let fAmpm = fth24 >= 12 ? 'PM' : 'AM';
       let fHours = fth24 % 12;
       if (fHours === 0) fHours = 12;
 
-      let [th, tm] = (customToTime || '12:00').split(':');
-      let tth24 = parseInt(th, 10) || 0;
-      tm = tm || '00';
+      const { hour: tth24, minute: ttmVal } = getCorrectTime24(customToTime, customToAmPm);
+      let tm = ttmVal.toString().padStart(2, '0');
       let tAmpm = tth24 >= 12 ? 'PM' : 'AM';
       let tHours = tth24 % 12;
       if (tHours === 0) tHours = 12;
@@ -85,7 +96,7 @@ export function AdminGenerator() {
         const [y, m, d] = customToDate.split('-');
         if (y && m && d) {
           const dateObj = new Date(parseInt(y), parseInt(m)-1, parseInt(d));
-          dateObj.setHours(tth24, parseInt(tm, 10) || 0, 0, 0);
+          dateObj.setHours(tth24, ttmVal, 0, 0);
           expTimestamp = dateObj.getTime();
         }
       }

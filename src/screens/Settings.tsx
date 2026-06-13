@@ -183,14 +183,29 @@ export function Settings() {
       <MenuItem isExpanded={expandedSection === "subscription"} onToggle={toggleSection} id="subscription" icon={Shield} title="Activation Details">
         <div className="space-y-6 pt-3">
           <div className="space-y-4">
-            <div>
-              <span className="block text-[13px] text-gray-500 mb-1">Days Remaining</span>
-              <span className="font-bold text-[15px] text-[#1aa15f]">{
-                settings?.activationExpiresAt
-                  ? Math.max(0, Math.floor((settings.activationExpiresAt - Date.now()) / (1000 * 60 * 60 * 24))) + ' days'
-                  : 'N/A'
-              }</span>
-            </div>
+             <div>
+               <span className="block text-[13px] text-gray-500 mb-1">Time Remaining</span>
+               <span className="font-bold text-[15px] text-[#1aa15f]">{
+                 settings?.activationExpiresAt
+                   ? (() => {
+                       const diffMs = settings.activationExpiresAt - Date.now();
+                       if (diffMs <= 0) return 'Expired';
+                       const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                       if (days >= 1) {
+                         return `${days} day${days > 1 ? 's' : ''}`;
+                       } else {
+                         const hours = Math.floor(diffMs / (1000 * 60 * 60));
+                         const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+                         if (hours >= 1) {
+                           return `${hours} hr${hours > 1 ? 's' : ''}, ${minutes} min${minutes !== 1 ? 's' : ''}`;
+                         } else {
+                           return `${minutes} min${minutes !== 1 ? 's' : ''}`;
+                         }
+                       }
+                     })()
+                   : 'N/A'
+               }</span>
+             </div>
             
             <div>
               <span className="block text-[13px] text-gray-500 mb-1">Expiration Date</span>
