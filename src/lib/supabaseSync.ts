@@ -265,10 +265,22 @@ export async function liveSyncSettingsUpsert(businessId: string, settings: any):
       settings_data: settings
     });
     if (error) {
-      console.error(`Supabase Settings Sync Error:`, error);
+      console.warn(`Supabase Settings Sync Error (app_settings):`, error);
     }
   } catch (err) {
     console.error(`Unexpected Supabase Settings Sync Error:`, err);
+  }
+  
+  // Also save settings into the businesses metadata as a completely robust fallback
+  try {
+    const { data: bData } = await supabase.from('businesses').select('*').eq('id', businessId).single();
+    if (bData) {
+       let metadata = bData.metadata && typeof bData.metadata === 'object' ? { ...bData.metadata } : {};
+       metadata.appSettings = settings;
+       await supabase.from('businesses').update({ metadata }).eq('id', businessId);
+    }
+  } catch (e) {
+    console.error(`Settings fallback to business metadata error:`, e);
   }
 }
 
@@ -355,6 +367,21 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
         }
         if (data) {
           result.businesses = data.map(r => fromDbRecord('businesses', r));
+          
+          let bestSettings = result.settings;
+          let bestUpdated = bestSettings?.updatedAt || 0;
+          result.businesses.forEach((b: any) => {
+             if (b.appSettings) {
+                const currentUpdated = b.appSettings.updatedAt || 0;
+                if (currentUpdated > bestUpdated) {
+                   bestSettings = b.appSettings;
+                   bestUpdated = currentUpdated;
+                }
+             }
+          });
+          if (bestSettings) {
+            result.settings = bestSettings;
+          }
         }
       });
     promises.push(fetchBusinesses);
@@ -416,8 +443,8 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
         .in('business_id', validBusinessIds)
         .then(({ data, error }) => {
           if (!error && data && data.length > 0) {
-            let bestSettings = data[0].settings_data;
-            let bestUpdated = data[0].settings_data?.updatedAt || 0;
+            let bestSettings = result.settings || data[0].settings_data;
+            let bestUpdated = bestSettings?.updatedAt || 0;
             
             for (const row of data) {
               const currentUpdated = row.settings_data?.updatedAt || 0;

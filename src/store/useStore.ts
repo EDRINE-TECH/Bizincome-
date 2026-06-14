@@ -30,18 +30,26 @@ const mergeSettings = (prevSettings: any, newSettings: any) => {
   const prevUpdated = prevSettings?.updatedAt || 0;
   const newUpdated = newSettings?.updatedAt || 0;
 
-  if (newUpdated > prevUpdated) {
-    if (newSettings?.activationCode) {
-      merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
-      merged.activationCode = newSettings.activationCode;
-      merged.planType = newSettings.planType;
-    }
-  } else if (prevUpdated > newUpdated) {
-    if (prevSettings?.activationCode) {
-      merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
-      merged.activationCode = prevSettings.activationCode;
-      merged.planType = prevSettings.planType;
-    }
+  const prevHasCode = !!prevSettings?.activationCode;
+  const newHasCode = !!newSettings?.activationCode;
+
+  // Always preserve activation code if one side is missing it
+  if (newUpdated > prevUpdated && newHasCode) {
+    merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
+    merged.activationCode = newSettings.activationCode;
+    merged.planType = newSettings.planType;
+  } else if (prevUpdated > newUpdated && prevHasCode) {
+    merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
+    merged.activationCode = prevSettings.activationCode;
+    merged.planType = prevSettings.planType;
+  } else if (newHasCode && !prevHasCode) {
+    merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
+    merged.activationCode = newSettings.activationCode;
+    merged.planType = newSettings.planType;
+  } else if (prevHasCode && !newHasCode) {
+    merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
+    merged.activationCode = prevSettings.activationCode;
+    merged.planType = prevSettings.planType;
   } else {
     // fallback to ts parsing if updatedAt is not conclusive
     let prevTs = 0;
@@ -874,7 +882,7 @@ export const useAppStore = create<AppState>()(
       updateSettings: (s) => {
         set(state => {
           const nextSettings = { ...state.settings, ...s, updatedAt: Date.now() };
-          const cbId = get().currentBusiness?.id;
+          const cbId = state.currentBusiness?.id || (state.currentUser?.businessIds && state.currentUser.businessIds.length > 0 ? state.currentUser.businessIds[0] : null);
           if (cbId) {
             liveSyncSettingsUpsert(cbId, nextSettings);
           }
