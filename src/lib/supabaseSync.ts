@@ -413,11 +413,10 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
       const fetchSettings = supabase
         .from('app_settings')
         .select('*')
-        .eq('business_id', validBusinessIds[0])
-        .single()
+        .in('business_id', validBusinessIds)
         .then(({ data, error }) => {
-          if (!error && data) {
-            result.settings = data.settings_data;
+          if (!error && data && data.length > 0) {
+            result.settings = data[0].settings_data;
           }
         });
       promises.push(fetchSettings);

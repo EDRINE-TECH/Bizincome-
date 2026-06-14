@@ -254,6 +254,7 @@ export interface AppSettings {
   activationExpiresAt?: number;
   activationCode?: string;
   planType?: string;
+  updatedAt?: number;
   stockAlertMinLevel?: number;
   autoDownloadAuditSettings?: {
     frequency: 'never' | 'daily' | '3days' | 'weekly';

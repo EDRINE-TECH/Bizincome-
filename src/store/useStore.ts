@@ -47,14 +47,14 @@ const mergeSettings = (prevSettings: any, newSettings: any) => {
   const hasNew = !!newSettings?.activationCode;
 
   if (hasPrev && hasNew) {
-    if (newTs > prevTs) {
-      merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
-      merged.activationCode = newSettings.activationCode;
-      merged.planType = newSettings.planType;
-    } else {
+    if (prevTs > newTs) {
       merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
       merged.activationCode = prevSettings.activationCode;
       merged.planType = prevSettings.planType;
+    } else {
+      merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
+      merged.activationCode = newSettings.activationCode;
+      merged.planType = newSettings.planType;
     }
   } else if (hasNew) {
     merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
@@ -232,6 +232,7 @@ export const useAppStore = create<AppState>()(
         const initialSettings = { 
           theme: 'light' as const, 
           currency: 'UGX',
+          updatedAt: Date.now(),
           ...(storedCode ? {
             activationCode: storedCode,
             activationExpiresAt: expiresAt,
@@ -853,7 +854,7 @@ export const useAppStore = create<AppState>()(
       
       updateSettings: (s) => {
         set(state => {
-          const nextSettings = { ...state.settings, ...s };
+          const nextSettings = { ...state.settings, ...s, updatedAt: Date.now() };
           const cbId = get().currentBusiness?.id;
           if (cbId) {
             liveSyncSettingsUpsert(cbId, nextSettings);
@@ -1119,7 +1120,8 @@ export const useAppStore = create<AppState>()(
                   ...checkSettings,
                   activationCode: activationCode.trim(),
                   activationExpiresAt: expiresAt,
-                  planType: decoded.t || decoded.p
+                  planType: decoded.t || decoded.p,
+                  updatedAt: Date.now()
                 };
 
                 set({ settings: updatedSettings });
@@ -1281,9 +1283,9 @@ export const useAppStore = create<AppState>()(
           });
 
           // Establish clean, light theme settings natively for the new user/business
-          set({ settings: { theme: 'light', currency: 'UGX' } });
+          set({ settings: { theme: 'light', currency: 'UGX', updatedAt: Date.now() } });
           if (isSupabaseConfigured()) {
-            liveSyncSettingsUpsert(newBizId, { theme: 'light', currency: 'UGX' });
+            liveSyncSettingsUpsert(newBizId, { theme: 'light', currency: 'UGX', updatedAt: Date.now() });
           }
           
           return { success: true };
