@@ -367,21 +367,6 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
         }
         if (data) {
           result.businesses = data.map(r => fromDbRecord('businesses', r));
-          
-          let bestSettings = result.settings;
-          let bestUpdated = bestSettings?.updatedAt || 0;
-          result.businesses.forEach((b: any) => {
-             if (b.appSettings) {
-                const currentUpdated = b.appSettings.updatedAt || 0;
-                if (currentUpdated > bestUpdated) {
-                   bestSettings = b.appSettings;
-                   bestUpdated = currentUpdated;
-                }
-             }
-          });
-          if (bestSettings) {
-            result.settings = bestSettings;
-          }
         }
       });
     promises.push(fetchBusinesses);
@@ -461,6 +446,26 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
 
     // Await all network queries concurrently
     await Promise.all(promises);
+    
+    // Now we can safely merge settings from businesses metadata and app_settings
+    let bestSettings = result.settings;
+    let bestUpdated = bestSettings?.updatedAt || 0;
+    
+    if (result.businesses) {
+      result.businesses.forEach((b: any) => {
+         if (b.appSettings) {
+            const currentUpdated = b.appSettings.updatedAt || 0;
+            if (currentUpdated > bestUpdated) {
+               bestSettings = b.appSettings;
+               bestUpdated = currentUpdated;
+            }
+         }
+      });
+    }
+    
+    if (bestSettings) {
+      result.settings = bestSettings;
+    }
 
     // Sort and store computed transaction data
     let allTxs: any[] = [];

@@ -1103,9 +1103,11 @@ export const useAppStore = create<AppState>()(
               console.error("Background pull failed:", err);
             });
 
-            // Block login completion ALWAYS, so we have the absolute latest activation status!
-            await pullPromise;
-            activeBiz = get().businesses.find(b => safeBusinessIds.includes(b.id));
+            // Only block login if we are missing local business context
+            if (!activeBiz) {
+              await pullPromise;
+              activeBiz = get().businesses.find(b => safeBusinessIds.includes(b.id));
+            }
           } else if (!state.users.some(u => u.id === user!.id)) {
             // Add user locally if pulled from cloud and not in local state
             set(prev => ({ users: [...prev.users, user!] }));
@@ -1310,9 +1312,14 @@ export const useAppStore = create<AppState>()(
           });
 
           // Establish clean, light theme settings natively for the new user/business
-          set({ settings: { theme: 'light', currency: 'UGX', updatedAt: Date.now() } });
+          const initialSettings: Partial<AppSettings> = { 
+            theme: 'light', 
+            currency: 'UGX', 
+            updatedAt: Date.now()
+          };
+          set({ settings: initialSettings as AppSettings });
           if (isSupabaseConfigured()) {
-            liveSyncSettingsUpsert(newBizId, { theme: 'light', currency: 'UGX', updatedAt: Date.now() });
+            liveSyncSettingsUpsert(newBizId, initialSettings);
           }
           
           return { success: true };
