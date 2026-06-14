@@ -143,24 +143,159 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
               <Key size={24} />
             </div>
             <h2 className="text-xl font-bold text-gray-900 mb-2">Admin Access</h2>
-            <p className="text-gray-500 text-sm mb-6">Enter PIN to access activation settings</p>
             
-            <form onSubmit={handleAdminAccess}>
-              <input 
-                type="password" 
-                autoFocus
-                value={adminPinInput}
-                onChange={e => setAdminPinInput(e.target.value)}
-                className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl px-4 py-3.5 text-center text-2xl tracking-[0.5em] outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 font-extrabold mb-4 placeholder:text-gray-400" 
-                placeholder="••••••"
-              />
-              <button
-                type="submit"
-                className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all"
-              >
-                Access
-              </button>
-            </form>
+            {showNewPinForm ? (
+              <form onSubmit={handleNewPinSubmit} className="text-left space-y-4">
+                <p className="text-gray-600 text-sm mb-4 font-medium">Set a new 6-digit Master PIN.</p>
+                <div className="relative mb-4">
+                  <input 
+                    type={showAdminPassword ? "text" : "password"} 
+                    autoFocus
+                    maxLength={6}
+                    pattern="\d{6}"
+                    value={newAdminPin}
+                    onChange={e => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      if (val.length <= 6) setNewAdminPin(val);
+                    }}
+                    className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl px-12 py-3.5 text-center text-2xl tracking-widest outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 font-extrabold placeholder:text-gray-400" 
+                    placeholder="••••••"
+                  />
+                  <button 
+                    type="button"
+                    onClick={() => setShowAdminPassword(!showAdminPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                  >
+                    {showAdminPassword ? <EyeOff size={20} /> : <Key size={20} />}
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setShowNewPinForm(false); setShowForgotPin(false); setNewAdminPin(''); }}
+                    className="flex-1 bg-gray-100 text-gray-700 font-bold py-2.5 rounded-xl transition-all hover:bg-gray-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl shadow-lg transition-all"
+                  >
+                    Set PIN
+                  </button>
+                </div>
+              </form>
+            ) : showForgotPin ? (
+              <form onSubmit={handleForgotSubmit} className="text-left">
+                <p className="text-gray-500 text-sm mb-4">Complete the following details to verify your identity.</p>
+                {forgotError && (
+                  <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm font-bold mb-4 text-center">
+                    {forgotError}
+                  </div>
+                )}
+                <div className="space-y-4 mb-4">
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-gray-700 uppercase tracking-wider mb-1">Name</label>
+                    <input 
+                      type="text" 
+                      value={forgotName}
+                      onChange={e => setForgotName(e.target.value)}
+                      className="w-full bg-white border-2 border-gray-300 text-gray-900 font-semibold rounded-xl px-4 py-3 outline-none focus:border-blue-600 shadow-sm placeholder:text-gray-400" 
+                      placeholder="Your Name"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-gray-700 uppercase tracking-wider mb-1">Date</label>
+                    <input 
+                      type="date" 
+                      value={forgotDate}
+                      onChange={e => setForgotDate(e.target.value)}
+                      className="w-full bg-white border-2 border-gray-300 text-gray-900 font-semibold rounded-xl px-4 py-3 outline-none focus:border-blue-600 shadow-sm" 
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-gray-700 uppercase tracking-wider mb-1">Company</label>
+                    <input 
+                      type="text" 
+                      value={forgotCompany}
+                      onChange={e => setForgotCompany(e.target.value)}
+                      className="w-full bg-white border-2 border-gray-300 text-gray-900 font-semibold rounded-xl px-4 py-3 outline-none focus:border-blue-600 shadow-sm placeholder:text-gray-400" 
+                      placeholder="Company Name"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-gray-700 uppercase tracking-wider mb-1">Year</label>
+                    <input 
+                      type="text" 
+                      value={forgotYear}
+                      onChange={e => setForgotYear(e.target.value)}
+                      className="w-full bg-white border-2 border-gray-300 text-gray-900 font-semibold rounded-xl px-4 py-3 outline-none focus:border-blue-600 shadow-sm placeholder:text-gray-400" 
+                      placeholder="Year"
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setShowForgotPin(false); setForgotError(''); }}
+                    className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl transition-all"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl shadow-lg transition-all"
+                  >
+                    Verify
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleAdminAccess}>
+                <p className="text-gray-500 text-sm mb-6">Enter PIN to access activation settings</p>
+                <div className="relative mb-4">
+                  <input 
+                    type={showAdminPassword ? "text" : "password"} 
+                    autoFocus
+                    maxLength={6}
+                    pattern="\d{6}"
+                    value={adminPinInput}
+                    onChange={e => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      if (val.length <= 6) {
+                        setAdminPinInput(val);
+                        if (error) setError('');
+                      }
+                    }}
+                    className="w-full bg-white border-2 border-gray-300 text-gray-900 rounded-xl px-4 py-3.5 text-center text-2xl tracking-[0.5em] outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 font-extrabold placeholder:text-gray-400" 
+                    placeholder="••••••"
+                  />
+                  <button 
+                    type="button"
+                    onClick={() => setShowAdminPassword(!showAdminPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                  >
+                    {showAdminPassword ? <EyeOff size={20} /> : <Key size={20} />}
+                  </button>
+                </div>
+                {error && <p className="text-red-500 text-sm font-medium mb-4 text-center">{error}</p>}
+                <button
+                  type="submit"
+                  className="w-full bg-[#1F66FF] hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all"
+                >
+                  Access
+                </button>
+                <div className="mt-4 text-center">
+                  <button 
+                    type="button" 
+                    onClick={() => setShowForgotPin(true)} 
+                    className="text-blue-600 font-medium text-sm hover:underline"
+                  >
+                    Forgot PIN?
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
