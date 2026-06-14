@@ -8,11 +8,58 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
   const [error, setError] = useState('');
   const [showAdminPin, setShowAdminPin] = useState(false);
   const [adminPinInput, setAdminPinInput] = useState('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
+
+  const [showForgotPin, setShowForgotPin] = useState(false);
+  const [showNewPinForm, setShowNewPinForm] = useState(false);
+  const [newAdminPin, setNewAdminPin] = useState('');
+  const [showNewAdminPin, setShowNewAdminPin] = useState(true);
+  
+  const [forgotName, setForgotName] = useState('');
+  const [forgotDate, setForgotDate] = useState('');
+  const [forgotCompany, setForgotCompany] = useState('');
+  const [forgotYear, setForgotYear] = useState('');
+  const [forgotError, setForgotError] = useState('');
   
   const updateSettings = useAppStore(state => state.updateSettings);
+  const updateAdminPin = useAppStore(state => state.updateAdminPin);
   const logout = useAppStore(state => state.logout);
   const verifyAdminPin = useAppStore(state => state.verifyAdminPin);
   const navigate = useNavigate();
+
+  const handleForgotSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotError('');
+    
+    if (
+      forgotName.trim() === "Akampulira Eddyman Edrine" &&
+      forgotDate === "2004-01-05" &&
+      forgotCompany.trim() === "ONE/1" &&
+      forgotYear.trim() === "2026"
+    ) {
+      setShowNewPinForm(true);
+      setShowForgotPin(false);
+      setForgotName('');
+      setForgotDate('');
+      setForgotCompany('');
+      setForgotYear('');
+    } else {
+      setForgotError('Incorrect details provided.');
+    }
+  };
+
+  const handleNewPinSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newAdminPin.length !== 6) {
+      alert("New PIN must be exactly 6 digits");
+      return;
+    }
+    updateAdminPin(newAdminPin);
+    alert("Admin PIN updated successfully!");
+    setShowNewPinForm(false);
+    setNewAdminPin('');
+    setAdminPinInput(newAdminPin);
+  };
 
   const handleAdminAccess = (e: React.FormEvent) => {
     e.preventDefault();

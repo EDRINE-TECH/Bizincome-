@@ -416,7 +416,17 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
         .in('business_id', validBusinessIds)
         .then(({ data, error }) => {
           if (!error && data && data.length > 0) {
-            result.settings = data[0].settings_data;
+            let bestSettings = data[0].settings_data;
+            let bestUpdated = data[0].settings_data?.updatedAt || 0;
+            
+            for (const row of data) {
+              const currentUpdated = row.settings_data?.updatedAt || 0;
+              if (currentUpdated > bestUpdated) {
+                bestSettings = row.settings_data;
+                bestUpdated = currentUpdated;
+              }
+            }
+            result.settings = bestSettings;
           }
         });
       promises.push(fetchSettings);
