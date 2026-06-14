@@ -27,47 +27,66 @@ const mergeData = (local: any[], remote: any[]) => {
 const mergeSettings = (prevSettings: any, newSettings: any) => {
   const merged = { theme: 'light', currency: 'UGX', ...prevSettings, ...newSettings };
 
-  let prevTs = 0;
-  try {
-    if (prevSettings?.activationCode) {
-      const p = JSON.parse(atob(prevSettings.activationCode));
-      prevTs = p.ts || 0;
-    }
-  } catch(e) {}
+  const prevUpdated = prevSettings?.updatedAt || 0;
+  const newUpdated = newSettings?.updatedAt || 0;
 
-  let newTs = 0;
-  try {
+  if (newUpdated > prevUpdated) {
     if (newSettings?.activationCode) {
-      const p = JSON.parse(atob(newSettings.activationCode));
-      newTs = p.ts || 0;
-    }
-  } catch(e) {}
-
-  const hasPrev = !!prevSettings?.activationCode;
-  const hasNew = !!newSettings?.activationCode;
-
-  if (hasPrev && hasNew) {
-    if (prevTs > newTs) {
-      merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
-      merged.activationCode = prevSettings.activationCode;
-      merged.planType = prevSettings.planType;
-    } else {
       merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
       merged.activationCode = newSettings.activationCode;
       merged.planType = newSettings.planType;
     }
-  } else if (hasNew) {
-    merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
-    merged.activationCode = newSettings.activationCode;
-    merged.planType = newSettings.planType;
-  } else if (hasPrev) {
-    merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
-    merged.activationCode = prevSettings.activationCode;
-    merged.planType = prevSettings.planType;
+  } else if (prevUpdated > newUpdated) {
+    if (prevSettings?.activationCode) {
+      merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
+      merged.activationCode = prevSettings.activationCode;
+      merged.planType = prevSettings.planType;
+    }
   } else {
-    merged.activationExpiresAt = prevSettings?.activationExpiresAt || newSettings?.activationExpiresAt || 0;
+    // fallback to ts parsing if updatedAt is not conclusive
+    let prevTs = 0;
+    try {
+      if (prevSettings?.activationCode) {
+        const p = JSON.parse(atob(prevSettings.activationCode));
+        prevTs = p.ts || 0;
+      }
+    } catch(e) {}
+
+    let newTs = 0;
+    try {
+      if (newSettings?.activationCode) {
+        const p = JSON.parse(atob(newSettings.activationCode));
+        newTs = p.ts || 0;
+      }
+    } catch(e) {}
+
+    const hasPrev = !!prevSettings?.activationCode;
+    const hasNew = !!newSettings?.activationCode;
+
+    if (hasPrev && hasNew) {
+      if (prevTs > newTs) {
+        merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
+        merged.activationCode = prevSettings.activationCode;
+        merged.planType = prevSettings.planType;
+      } else {
+        merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
+        merged.activationCode = newSettings.activationCode;
+        merged.planType = newSettings.planType;
+      }
+    } else if (hasNew) {
+      merged.activationExpiresAt = newSettings.activationExpiresAt || 0;
+      merged.activationCode = newSettings.activationCode;
+      merged.planType = newSettings.planType;
+    } else if (hasPrev) {
+      merged.activationExpiresAt = prevSettings.activationExpiresAt || 0;
+      merged.activationCode = prevSettings.activationCode;
+      merged.planType = prevSettings.planType;
+    } else {
+      merged.activationExpiresAt = prevSettings?.activationExpiresAt || newSettings?.activationExpiresAt || 0;
+    }
   }
-  
+
+  merged.updatedAt = Math.max(prevUpdated, newUpdated);
   return merged;
 };
 
