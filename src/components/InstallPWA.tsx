@@ -69,39 +69,39 @@ export function InstallPWA() {
   }
 
   return (
-    <div className="fixed bottom-20 left-0 right-0 mx-auto max-w-md px-4 z-[9999] animate-fade-in">
-      <div className="bg-white rounded-xl shadow-2xl border border-gray-100 p-4 flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <div className="bg-blue-100 p-2.5 rounded-full text-blue-600 shrink-0">
-            <Download size={20} />
+    <div className="fixed top-4 left-0 right-0 mx-auto max-w-lg px-4 z-[9999] animate-fade-in animate-in slide-in-from-top-4">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-800 p-5 flex items-center justify-between">
+        <div className="flex items-center space-x-4">
+          <div className="bg-blue-100 dark:bg-blue-900/30 p-3 rounded-full text-blue-600 dark:text-blue-400 shrink-0">
+            <Download size={24} />
           </div>
           <div>
-            <h3 className="font-semibold text-gray-900 text-sm">Install BizIncome</h3>
-            <p className="text-xs text-gray-500 flex flex-col gap-1">
+            <h3 className="font-bold text-gray-900 dark:text-white text-base">Install BizIncome App</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
               {isIos ? (
                 <span className="flex items-center flex-wrap">
-                  Tap <Share className="w-3 h-3 mx-1 inline" /> then "Add to Home Screen"
+                  Tap <Share className="w-4 h-4 mx-1 inline" /> then "Add to Home Screen"
                 </span>
               ) : (
-                <span>Add to home screen for quick access & offline use</span>
+                <span>Add to home screen for faster, offline access</span>
               )}
             </p>
           </div>
         </div>
-        <div className="flex items-center space-x-2 pl-2">
+        <div className="flex items-center space-x-3 pl-3">
           {!isIos && (
             <button
               onClick={onClick}
-              className="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition shadow-sm whitespace-nowrap"
+              className="bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-blue-700 transition shadow-md shadow-blue-600/20 whitespace-nowrap"
             >
-              Install
+              Install App
             </button>
           )}
           <button
             onClick={() => setIsDismissed(true)}
-            className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 transition shrink-0"
+            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition shrink-0"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
       </div>
