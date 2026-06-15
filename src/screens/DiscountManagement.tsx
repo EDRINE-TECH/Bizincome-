@@ -10,7 +10,7 @@ export function DiscountManagement() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const activeProducts = products.filter(p => !p.isArchived && p.businessId === currentBusiness?.id);
-  const activeCustomers = customers?.filter(c => c.businessId === currentBusiness?.id) || [];
+  const activeCustomers = customers?.filter(c => c.businessId === currentBusiness?.id && !c.isArchived) || [];
   const activeDiscounts = (discounts || []).filter(d => d.businessId === currentBusiness?.id);
 
   const [name, setName] = useState('');

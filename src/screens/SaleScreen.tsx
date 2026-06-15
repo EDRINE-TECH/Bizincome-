@@ -97,7 +97,7 @@ export function SaleScreen() {
       return p.variants.some(v => v.quantity > 0);
     }
     return (p.stock ?? p.quantity) > 0;
-  }).reverse();
+  }).sort((a, b) => a.name.localeCompare(b.name));
   const activeDiscounts = discounts.filter(d => d.businessId === currentBusiness?.id && d.isActive);
 
   const filteredProducts = activeProducts.filter(p => 

@@ -91,7 +91,7 @@ export function ReturnOutwards() {
     return qtyPurchased;
   }, [products]);
 
-  const availableProductsForReturn = products.filter(p => !p.isArchived && (purchasedQuantities[p.id] || 0) > 0);
+  const availableProductsForReturn = products.filter(p => !p.isArchived && (purchasedQuantities[p.id] || 0) > 0).sort((a, b) => a.name.localeCompare(b.name));
 
   const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -148,6 +148,7 @@ export function ReturnOutwards() {
       // Reduce debt if this product was bought on credit
       let remainingToReduce = amountNum;
       const supplierDebts = debts.filter(d => 
+        !d.isArchived &&
         d.businessId === currentBusiness?.id && 
         d.type === 'supplier' && 
         d.product === product.name &&

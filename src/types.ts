@@ -95,6 +95,7 @@ export interface Debt {
   product?: string;
   location?: string;
   quantity?: number;
+  isArchived?: boolean;
 }
 
 export interface Customer {
@@ -108,6 +109,7 @@ export interface Customer {
   productTaken?: string;
   frequency?: 'daily' | 'weekly' | 'monthly';
   createdAt: string;
+  isArchived?: boolean;
 }
 
 export interface Business {

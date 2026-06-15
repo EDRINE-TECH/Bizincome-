@@ -26,7 +26,7 @@ export function Reports() {
     return transactions.filter(t => t.businessId === currentBusiness?.id);
   }, [transactions, currentBusiness]);
 
-  const activeDebts = useMemo(() => debts.filter(d => d.businessId === currentBusiness?.id), [debts, currentBusiness]);
+  const activeDebts = useMemo(() => debts.filter(d => d.businessId === currentBusiness?.id && !d.isArchived), [debts, currentBusiness]);
   const activeProducts = useMemo(() => products.filter(p => !p.isArchived && p.businessId === currentBusiness?.id), [products, currentBusiness]);
 
   const dateRange = useMemo(() => {

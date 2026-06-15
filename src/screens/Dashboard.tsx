@@ -37,7 +37,7 @@ export function Dashboard() {
 
   const activeTransactions = useMemo(() => transactions.filter(t => t.businessId === currentBusiness?.id), [transactions, currentBusiness]);
   const activeProducts = useMemo(() => products.filter(p => p.businessId === currentBusiness?.id && !p.isArchived), [products, currentBusiness]);
-  const activeDebts = useMemo(() => debts.filter(d => d.businessId === currentBusiness?.id), [debts, currentBusiness]);
+  const activeDebts = useMemo(() => debts.filter(d => d.businessId === currentBusiness?.id && !d.isArchived), [debts, currentBusiness]);
   const activeTargets = useMemo(() => targets.filter(t => t.businessId === currentBusiness?.id), [targets, currentBusiness]);
 
   const dateRange = useMemo(() => {

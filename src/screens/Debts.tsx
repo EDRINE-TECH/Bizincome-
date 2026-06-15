@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
 import { useAppStore, Debt } from '../store/useStore';
-import { Plus, CreditCard, Search, Calendar, User, Trash2, CheckCircle2, Phone, MessageSquare, Mail, Filter, FileText } from 'lucide-react';
+import { Plus, CreditCard, Search, Calendar, User, Trash2, CheckCircle2, Phone, MessageSquare, Mail, Filter, FileText, Pencil } from 'lucide-react';
 import { cn, formatCurrencyInput, parseCurrencyInput, formatUgandanPhone } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { InvoiceModal } from '../components/InvoiceModal';
 
 export function Debts() {
-  const { debts, addDebt, updateDebt, currentBusiness } = useAppStore();
+  const { debts, addDebt, updateDebt, deleteDebt, currentBusiness } = useAppStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'customer' | 'supplier'>('customer');
   const [visibleCount, setVisibleCount] = useState(20);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingDebt, setEditingDebt] = useState<Debt | null>(null);
   const [newDebt, setNewDebt] = useState<Partial<Debt>>({
     customerName: '',
     amount: 0,
@@ -18,6 +19,7 @@ export function Debts() {
     status: 'pending'
   });
   const [newDebtAmountStr, setNewDebtAmountStr] = useState('');
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const [paymentAmount, setPaymentAmount] = useState('');
@@ -25,7 +27,7 @@ export function Debts() {
   const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null);
   const [invoiceDebt, setInvoiceDebt] = useState<Debt | null>(null);
 
-  const businessDebts = debts.filter(d => d.businessId === currentBusiness?.id).reverse();
+  const businessDebts = debts.filter(d => d.businessId === currentBusiness?.id && !d.isArchived).reverse();
 
   const filteredDebts = businessDebts.filter(d => 
     (d.customerName || d.name || '').toLowerCase().includes(searchTerm.toLowerCase()) &&
@@ -34,23 +36,51 @@ export function Debts() {
 
   const displayedDebts = filteredDebts.slice(0, visibleCount);
 
+  const handleOpenEdit = (debt: Debt) => {
+    setEditingDebt(debt);
+    setNewDebt({
+      customerName: debt.customerName || debt.name || '',
+      phone: debt.phone || '',
+      email: debt.email || '',
+      dueDate: debt.dueDate ? new Date(debt.dueDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+      status: debt.status
+    });
+    setNewDebtAmountStr(formatCurrencyInput(debt.amount));
+    setIsModalOpen(true);
+  };
+
   const handleAddDebt = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDebt.customerName) return;
     const amountVal = parseCurrencyInput(newDebtAmountStr);
-    addDebt({
-      customerName: newDebt.customerName,
-      name: newDebt.customerName, // Set both for backwards compatibility
-      amount: amountVal || 0,
-      totalCost: amountVal || 0,
-      phone: formatUgandanPhone(newDebt.phone),
-      email: newDebt.email,
-      dueDate: new Date(newDebt.dueDate!).toISOString(),
-      status: 'unpaid',
-      date: new Date().toISOString(),
-      type: 'customer' // By default, manual add is customer
-    } as Omit<Debt, 'id' | 'businessId'>);
+    
+    if (editingDebt) {
+      updateDebt(editingDebt.id, {
+        customerName: newDebt.customerName,
+        name: newDebt.customerName,
+        amount: amountVal || 0,
+        totalCost: amountVal || 0,
+        phone: formatUgandanPhone(newDebt.phone),
+        email: newDebt.email,
+        dueDate: new Date(newDebt.dueDate!).toISOString(),
+      });
+    } else {
+      addDebt({
+        customerName: newDebt.customerName,
+        name: newDebt.customerName, // Set both for backwards compatibility
+        amount: amountVal || 0,
+        totalCost: amountVal || 0,
+        phone: formatUgandanPhone(newDebt.phone),
+        email: newDebt.email,
+        dueDate: new Date(newDebt.dueDate!).toISOString(),
+        status: 'unpaid',
+        date: new Date().toISOString(),
+        type: 'customer' // By default, manual add is customer
+      } as Omit<Debt, 'id' | 'businessId'>);
+    }
+    
     setIsModalOpen(false);
+    setEditingDebt(null);
     setNewDebt({ customerName: '', amount: 0, dueDate: new Date().toISOString().split('T')[0], status: 'pending' });
     setNewDebtAmountStr('');
   };
@@ -232,6 +262,20 @@ export function Debts() {
                     <Mail size={18} />
                   </button>
                 )}
+                <button 
+                  onClick={() => handleOpenEdit(d)}
+                  className="w-10 h-10 shrink-0 flex items-center justify-center bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 rounded-xl hover:bg-amber-100 transition-colors"
+                  title="Edit"
+                >
+                  <Pencil size={18} />
+                </button>
+                <button 
+                  onClick={() => setDeleteConfirmId(d.id)}
+                  className="w-10 h-10 shrink-0 flex items-center justify-center bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-100 transition-colors"
+                  title="Delete"
+                >
+                  <Trash2 size={18} />
+                </button>
               </div>
               <div className="flex items-center gap-2">
                 {d.type !== 'supplier' && (
@@ -281,7 +325,7 @@ export function Debts() {
       {isModalOpen && (
         <div className="fixed inset-0 z-[60] flex flex-col justify-end sm:justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white dark:bg-gray-900 rounded-t-[2rem] sm:rounded-3xl p-6 w-full max-w-md mx-auto shadow-2xl animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300 max-h-[85vh] overflow-y-auto">
-            <h3 className="text-xl font-bold mb-6 text-gray-900 dark:text-white">Add New Debt</h3>
+            <h3 className="text-xl font-bold mb-6 text-gray-900 dark:text-white">{editingDebt ? 'Edit Debt' : 'Add New Debt'}</h3>
             <form 
               onSubmit={handleAddDebt} 
               className="space-y-4 pb-32"
@@ -397,6 +441,32 @@ export function Debts() {
           business={currentBusiness} 
           onClose={() => setInvoiceDebt(null)} 
         />
+      )}
+
+      {deleteConfirmId && (
+        <div className="fixed inset-0 z-[60] flex flex-col justify-end sm:justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-gray-900 rounded-t-[2rem] sm:rounded-3xl p-6 w-full max-w-md mx-auto shadow-2xl animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
+            <h3 className="text-xl font-bold mb-2 text-gray-900 dark:text-white">Delete Debt</h3>
+            <p className="text-gray-500 mb-6">Are you sure you want to delete this debt? This action cannot be undone.</p>
+            <div className="flex gap-3">
+              <button 
+                onClick={() => setDeleteConfirmId(null)}
+                className="flex-1 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-bold py-3 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={() => {
+                  deleteDebt(deleteConfirmId);
+                  setDeleteConfirmId(null);
+                }}
+                className="flex-1 bg-red-600 text-white font-bold py-3 rounded-xl hover:bg-red-700 shadow-lg shadow-red-600/30 transition-colors"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

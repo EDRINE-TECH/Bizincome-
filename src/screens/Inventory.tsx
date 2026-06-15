@@ -50,7 +50,7 @@ export function Inventory() {
     }
     const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesSearch;
-  }).reverse();
+  }).sort((a, b) => a.name.localeCompare(b.name));
 
   const { totalCostOfGoods, totalExpectedSales } = useMemo(() => {
     let cost = 0;

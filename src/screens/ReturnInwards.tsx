@@ -72,7 +72,7 @@ export function ReturnInwards() {
     return qtySold;
   }, [activeTransactions]);
 
-  const availableProductsForReturn = products.filter(p => !p.isArchived && (soldQuantities[p.id] || 0) > 0);
+  const availableProductsForReturn = products.filter(p => !p.isArchived && (soldQuantities[p.id] || 0) > 0).sort((a, b) => a.name.localeCompare(b.name));
 
   const returnsInwards = activeTransactions
     .filter(t => t.type === 'return_inwards')

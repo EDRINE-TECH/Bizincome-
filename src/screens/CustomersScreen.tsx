@@ -12,7 +12,7 @@ export function CustomersScreen() {
   const [isAdding, setIsAdding] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | undefined>(undefined);
 
-  const activeCustomers = (customers || []).filter(c => c.businessId === currentBusiness?.id);
+  const activeCustomers = (customers || []).filter(c => c.businessId === currentBusiness?.id && !c.isArchived);
   const filteredCustomers = activeCustomers.filter(c => 
     c.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
     (c.phone && c.phone.includes(searchTerm)) ||

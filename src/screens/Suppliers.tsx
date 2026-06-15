@@ -86,7 +86,7 @@ export function Suppliers() {
     const amount = parseCurrencyInput(paymentAmount);
     if (amount <= 0 || !selectedSupplier) return;
 
-    const supplierDebts = debts.filter(d => d.type === 'supplier' && (d.name === selectedSupplier.name || d.name === selectedSupplier.id) && d.status !== 'paid');
+    const supplierDebts = debts.filter(d => !d.isArchived && d.type === 'supplier' && (d.name === selectedSupplier.name || d.name === selectedSupplier.id) && d.status !== 'paid');
     const totalOwed = supplierDebts.reduce((sum, d) => sum + d.amount, 0);
 
     let remainingPayment = amount;
@@ -196,7 +196,7 @@ export function Suppliers() {
             </div>
 
             {(() => {
-              const supplierDebts = debts.filter(d => d.type === 'supplier' && (d.name === supplier.name || d.name === supplier.id) && d.status !== 'paid');
+              const supplierDebts = debts.filter(d => !d.isArchived && d.type === 'supplier' && (d.name === supplier.name || d.name === supplier.id) && d.status !== 'paid');
               const totalOwed = supplierDebts.reduce((sum, d) => sum + d.amount, 0);
               
               if (totalOwed > 0) {
@@ -404,7 +404,7 @@ export function Suppliers() {
             <p className="text-sm text-gray-500 mb-6">Payment to {selectedSupplier.name}</p>
             
             {(() => {
-              const supplierDebts = debts.filter(d => d.type === 'supplier' && (d.name === selectedSupplier.name || d.name === selectedSupplier.id) && d.status !== 'paid');
+              const supplierDebts = debts.filter(d => !d.isArchived && d.type === 'supplier' && (d.name === selectedSupplier.name || d.name === selectedSupplier.id) && d.status !== 'paid');
               const totalOwed = supplierDebts.reduce((sum, d) => sum + d.amount, 0);
               return (
                 <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl mb-6 border border-red-100 dark:border-red-900/30 text-center">

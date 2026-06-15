@@ -155,6 +155,7 @@ interface AppState {
 
   addDebt: (d: Omit<Debt, 'id' | 'businessId'>) => string;
   updateDebt: (id: string, d: Partial<Debt>) => void;
+  deleteDebt: (id: string) => void;
   markDebtPaid: (id: string) => void;
 
   addReminder: (r: Omit<Reminder, 'id' | 'businessId'>) => string;
@@ -601,6 +602,17 @@ export const useAppStore = create<AppState>()(
         get().logAction('UPDATE_DEBT', 'debt', id, `Updated debt for ${existing?.customerName || 'customer'} of UGX ${existing?.amount || 0}`);
       },
 
+      deleteDebt: (id) => {
+        const existing = get().debts.find(x => x.id === id);
+        if (!existing) return;
+        set(state => ({
+          debts: state.debts.map(x => x.id === id ? { ...x, isArchived: true } : x)
+        }));
+        const updated = get().debts.find(x => x.id === id);
+        if (updated) liveSyncUpsert('debts', updated);
+        get().logAction('DELETE_DEBT', 'debt', id, `Deleted debt for ${existing?.customerName || 'customer'} of UGX ${existing?.amount || 0}`);
+      },
+
       markDebtPaid: (id) => {
         const existing = get().debts.find(x => x.id === id);
         set(state => ({
@@ -731,10 +743,12 @@ export const useAppStore = create<AppState>()(
   },
   deleteCustomer: (id) => {
     const existing = get().customers?.find(x => x.id === id);
+    if (!existing) return;
     set(state => ({
-      customers: (state.customers || []).filter(x => x.id !== id)
+      customers: state.customers.map(x => x.id === id ? { ...x, isArchived: true } : x)
     }));
-    liveSyncDelete('customers', id);
+    const updated = get().customers.find(x => x.id === id);
+    if (updated) liveSyncUpsert('customers', updated);
     get().logAction('DELETE_CUSTOMER', 'customer', id, `Deleted customer: ${existing?.name || ''}`);
   },
 
@@ -762,10 +776,12 @@ export const useAppStore = create<AppState>()(
       },
       deleteSupplier: (id) => {
         const existing = get().suppliers?.find(x => x.id === id);
+        if (!existing) return;
         set(state => ({
-          suppliers: (state.suppliers || []).filter(x => x.id !== id)
+          suppliers: state.suppliers.map(x => x.id === id ? { ...x, isActive: false } : x)
         }));
-        liveSyncDelete('suppliers', id);
+        const updated = get().suppliers.find(x => x.id === id);
+        if (updated) liveSyncUpsert('suppliers', updated);
         get().logAction('DELETE_SUPPLIER', 'supplier', id, `Deleted supplier: ${existing?.name || ''}`);
       },
 
