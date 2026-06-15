@@ -233,8 +233,8 @@ export function Debts() {
               </div>
             </div>
             
-            <div className="flex items-center justify-between pt-4 border-t border-gray-50 dark:border-gray-800">
-              <div className="flex gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-50 dark:border-gray-800">
+              <div className="flex flex-wrap items-center gap-2">
                 {d.phone && (
                   <>
                     <button 
@@ -277,7 +277,7 @@ export function Debts() {
                   <Trash2 size={18} />
                 </button>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {d.type !== 'supplier' && (
                   <button 
                     onClick={() => {
