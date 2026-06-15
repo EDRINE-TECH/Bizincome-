@@ -35,7 +35,21 @@ export function ReturnOutwards() {
     .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
 
   
-  const [productId, setProductId] = useState('');
+  const [selectedItemId, setSelectedItemId] = useState('');
+  const [productSearch, setProductSearch] = useState('');
+  const [isProductDropdownOpen, setIsProductDropdownOpen] = useState(false);
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsProductDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+  
   const [quantity, setQuantity] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [totalCost, setTotalCost] = useState('');
@@ -53,14 +67,49 @@ export function ReturnOutwards() {
     }
   }, [quantity, costPrice]);
 
+  const availableItems = React.useMemo(() => {
+    const items: { id: string, name: string, qty: number, price: number, productId: string, variantId?: string }[] = [];
+    products.filter(p => !p.isArchived && p.businessId === currentBusiness?.id).forEach(p => {
+       if (p.variants && p.variants.length > 0) {
+          p.variants.forEach(v => {
+             if (v.quantity > 0) {
+                 items.push({
+                    id: `${p.id}|${v.id}`,
+                    name: `${p.name} - ${v.name}`,
+                    qty: v.quantity,
+                    price: v.buyingPrice || p.buyingPrice || p.costPrice || 0,
+                    productId: p.id,
+                    variantId: v.id
+                 });
+             }
+          });
+       } else {
+          const qty = p.stock || p.quantity || 0;
+          if (qty > 0) {
+             items.push({
+                 id: p.id,
+                 name: p.name,
+                 qty: qty,
+                 price: p.buyingPrice || p.costPrice || 0,
+                 productId: p.id,
+             });
+          }
+       }
+    });
+    return items.sort((a, b) => a.name.localeCompare(b.name));
+  }, [products, currentBusiness]);
+
+  const selectedItemData = React.useMemo(() => {
+    return availableItems.find(i => i.id === selectedItemId);
+  }, [selectedItemId, availableItems]);
+
   // Pre-fill cost price and supplier when product changes
   useEffect(() => {
-    if (productId) {
-      const product = products.find(p => p.id === productId);
+    if (selectedItemData) {
+      const product = products.find(p => p.id === selectedItemData.productId);
       if (product) {
-        const costToUse = product.buyingPrice || product.costPrice || 0;
-        if (costToUse > 0) {
-          setCostPrice(formatCurrencyInput(costToUse.toString()));
+        if (selectedItemData.price > 0) {
+          setCostPrice(formatCurrencyInput(selectedItemData.price.toString()));
         } else {
           setCostPrice('');
         }
@@ -77,21 +126,7 @@ export function ReturnOutwards() {
       setCostPrice('');
       setSupplierName('');
     }
-  }, [productId, products, suppliers, currentBusiness]);
-
-  const purchasedQuantities = React.useMemo(() => {
-    const qtyPurchased: Record<string, number> = {};
-    
-    // Iterate through purchase transactions or inventory
-    // Currently relying on existing stock for maximum returned
-    products.forEach(p => {
-        qtyPurchased[p.id] = p.stock || p.quantity || 0;
-    });
-
-    return qtyPurchased;
-  }, [products]);
-
-  const availableProductsForReturn = products.filter(p => !p.isArchived && (purchasedQuantities[p.id] || 0) > 0).sort((a, b) => a.name.localeCompare(b.name));
+  }, [selectedItemData, products, suppliers, currentBusiness]);
 
   const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -100,7 +135,7 @@ export function ReturnOutwards() {
       return;
     }
     const num = parseFloat(val);
-    const maxQty = productId && purchasedQuantities[productId] ? purchasedQuantities[productId] : 0;
+    const maxQty = selectedItemData ? selectedItemData.qty : 0;
     
     if (maxQty > 0 && num > maxQty) {
       setQuantity(maxQty.toString());
@@ -109,14 +144,14 @@ export function ReturnOutwards() {
     }
   };
 
-  const isFormValid = productId && parseFloat(quantity) > 0 && parseCurrencyInput(costPrice) > 0 && supplierName.trim().length > 0 && note.trim().length > 0;
+  const isFormValid = selectedItemId && parseFloat(quantity) > 0 && parseCurrencyInput(costPrice) > 0 && supplierName.trim().length > 0 && note.trim().length > 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const amountNum = parseCurrencyInput(totalCost);
-    if (!productId || amountNum <= 0) return;
+    if (!selectedItemId || !selectedItemData || amountNum <= 0) return;
 
-    const product = products.find(p => p.id === productId);
+    const product = products.find(p => p.id === selectedItemData.productId);
     const qtyNum = parseFloat(quantity) || 1;
 
     // Combine date and time
@@ -132,18 +167,26 @@ export function ReturnOutwards() {
       paymentType: 'cash', 
       category: 'Returns',
       note: `${supplierName ? `Supplier: ${supplierName} - ` : ''}${note}`,
-      productId: productId,
+      productId: selectedItemData.productId,
+      variantId: selectedItemData.variantId,
       quantity: qtyNum,
     });
 
-    logAction('RETURN_OUTWARDS', 'transaction', productId || 'unknown', `Processed return outwards for ${qtyNum} of ${product?.name || 'unknown'}`);
+    logAction('RETURN_OUTWARDS', 'transaction', selectedItemData.productId, `Processed return outwards for ${qtyNum} of ${selectedItemData.name}`);
 
     // Reduce inventory since we return goods out to supplier
     if (product) {
-      updateProduct(productId, { 
-        stock: Math.max(0, (product.stock || 0) - qtyNum),
-        quantity: Math.max(0, (product.quantity || 0) - qtyNum)
-      });
+      if (selectedItemData.variantId && product.variants) {
+         const updatedVariants = product.variants.map(v => 
+            v.id === selectedItemData.variantId ? { ...v, quantity: Math.max(0, v.quantity - qtyNum) } : v
+         );
+         updateProduct(product.id, { variants: updatedVariants });
+      } else {
+         updateProduct(product.id, { 
+           stock: Math.max(0, (product.stock || 0) - qtyNum),
+           quantity: Math.max(0, (product.quantity || 0) - qtyNum)
+         });
+      }
 
       // Reduce debt if this product was bought on credit
       let remainingToReduce = amountNum;
@@ -168,7 +211,8 @@ export function ReturnOutwards() {
     }
 
     // Reset form
-    setProductId('');
+    setSelectedItemId('');
+    setProductSearch('');
     setQuantity('');
     setCostPrice('');
     setTotalCost('');
@@ -187,14 +231,14 @@ export function ReturnOutwards() {
       
       {/* Top Total Box */}
       <div className="grid grid-cols-2 gap-4 mb-8">
-        {(!productId || products.find(p => p.id === productId)?.paymentMethod !== 'credit') && (
-          <div className={cn("bg-emerald-50 border border-emerald-100 rounded-2xl p-4 text-center shadow-sm", productId ? "col-span-2" : "")}>
+        {(!selectedItemId || products.find(p => p.id === selectedItemData?.productId)?.paymentMethod !== 'credit') && (
+          <div className={cn("bg-emerald-50 border border-emerald-100 rounded-2xl p-4 text-center shadow-sm", selectedItemId ? "col-span-2" : "")}>
             <p className="text-emerald-700 font-bold text-xs mb-1">Total Income from Supplier (Cash Returns)</p>
             <p className="text-emerald-700 font-black text-xl">UGX {todayReturnsTotalCash.toLocaleString()}</p>
           </div>
         )}
-        {(!productId || products.find(p => p.id === productId)?.paymentMethod === 'credit') && (
-          <div className={cn("bg-blue-50 border border-blue-100 rounded-2xl p-4 text-center shadow-sm", productId ? "col-span-2" : "")}>
+        {(!selectedItemId || products.find(p => p.id === selectedItemData?.productId)?.paymentMethod === 'credit') && (
+          <div className={cn("bg-blue-50 border border-blue-100 rounded-2xl p-4 text-center shadow-sm", selectedItemId ? "col-span-2" : "")}>
             <p className="text-blue-700 font-bold text-xs mb-1">Total Credit Reduction (Credit Returns)</p>
             <p className="text-blue-700 font-black text-xl">UGX {todayReturnsTotalCredit.toLocaleString()}</p>
           </div>
@@ -204,23 +248,60 @@ export function ReturnOutwards() {
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="space-y-2">
           <label className="text-sm font-semibold text-[#4b5563]">Product</label>
-          <div className="relative">
-            <select
-              required
-              value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-              className="w-full px-4 py-3.5 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#60a5fa] outline-none appearance-none"
+          <div className="relative" ref={dropdownRef}>
+            <div 
+              className={cn(
+                "w-full px-4 py-3.5 bg-white border rounded-xl flex items-center justify-between cursor-pointer",
+                isProductDropdownOpen ? "border-[#60a5fa] ring-2 ring-[#60a5fa]" : "border-gray-200"
+              )}
+              onClick={() => setIsProductDropdownOpen(!isProductDropdownOpen)}
             >
-              <option value="">Select a product...</option>
-              {availableProductsForReturn.map(p => (
-                <option key={p.id} value={p.id}>{p.name} ({purchasedQuantities[p.id]} in stock)</option>
-              ))}
-            </select>
-            <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400">
+              <span className={selectedItemId ? "text-gray-900" : "text-gray-400"}>
+                {selectedItemData ? `${selectedItemData.name} (${selectedItemData.qty} in stock)` : "Search and select a product..."}
+              </span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400 transform transition-transform">
                 <path d="M6 9l6 6 6-6"/>
               </svg>
             </div>
+            
+            {isProductDropdownOpen && (
+              <div className="absolute z-50 w-full mt-2 bg-white border border-gray-100 shadow-xl rounded-xl overflow-hidden">
+                <div className="p-2 border-b border-gray-100">
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder="Type to search products..."
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    className="w-full px-3 py-2 bg-gray-50 border border-transparent focus:border-[#60a5fa] focus:bg-white rounded-lg text-sm outline-none transition-all"
+                  />
+                </div>
+                <div className="max-h-60 overflow-y-auto">
+                  {availableItems.filter(item => item.name.toLowerCase().includes(productSearch.toLowerCase())).map(item => (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        setSelectedItemId(item.id);
+                        setIsProductDropdownOpen(false);
+                        setProductSearch('');
+                      }}
+                      className={cn(
+                        "px-4 py-3 cursor-pointer hover:bg-blue-50 transition-colors flex items-center justify-between",
+                        selectedItemId === item.id && "bg-blue-50/50"
+                      )}
+                    >
+                      <span className="font-medium text-gray-900">{item.name}</span>
+                      <span className="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-1 rounded-md">{item.qty} in stock</span>
+                    </div>
+                  ))}
+                  {availableItems.filter(item => item.name.toLowerCase().includes(productSearch.toLowerCase())).length === 0 && (
+                    <div className="p-4 text-center text-sm text-gray-500">
+                      No products found
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -233,7 +314,7 @@ export function ReturnOutwards() {
               placeholder="0"
               min="0.01"
               step="any"
-              max={productId ? purchasedQuantities[productId] : undefined}
+              max={selectedItemData ? selectedItemData.qty : undefined}
               value={quantity}
               onChange={handleQuantityChange}
               className="w-full px-4 py-3.5 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#60a5fa] outline-none"
@@ -330,11 +411,13 @@ export function ReturnOutwards() {
         <div className="space-y-3">
           {returnsOutwards.slice(0, limit).map((t) => {
             const prod = products.find(p => p.id === t.productId);
+            const variant = prod?.variants?.find(v => v.id === t.variantId);
+            const displayName = variant ? `${prod?.name} - ${variant.name}` : (prod?.name || 'Unknown Product');
             return (
               <div key={t.id} className="bg-white rounded-[1.5rem] p-5 shadow-sm border border-gray-100 flex flex-col gap-2">
                 <div className="flex justify-between items-start">
                   <div>
-                    <h4 className="font-bold text-gray-900">{prod?.name || 'Unknown Product'}</h4>
+                    <h4 className="font-bold text-gray-900">{displayName}</h4>
                     <p className="text-xs text-gray-500 mt-0.5">
                       {format(parseToLocalDate(t.date), 'MMM dd, yyyy h:mm aa')}
                     </p>

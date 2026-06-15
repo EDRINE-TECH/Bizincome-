@@ -361,9 +361,8 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
       .in('id', validBusinessIds)
       .then(({ data, error }) => {
         if (error) {
-          console.error("Supabase fetch businesses error:", error);
-          const msg = error.message || "Failed to fetch business data";
-          throw new Error(msg.includes("Failed to fetch") ? "Network error: Unable to connect to the cloud database. Please check your internet connection." : msg);
+          console.warn("Supabase fetch businesses error:", error.message);
+          return;
         }
         if (data) {
           result.businesses = data.map(r => fromDbRecord('businesses', r));
@@ -484,8 +483,8 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
 
     return result;
   } catch (err: any) {
-    console.error("Failed to complete Supabase data pull:", err);
-    throw err;
+    console.warn("Failed to complete Supabase data pull:", err.message);
+    return null;
   }
 }
 

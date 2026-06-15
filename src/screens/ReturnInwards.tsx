@@ -12,7 +12,20 @@ export function ReturnInwards() {
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [time, setTime] = useState(format(new Date(), 'HH:mm'));
   
-  const [productId, setProductId] = useState('');
+  const [selectedItemId, setSelectedItemId] = useState('');
+  const [productSearch, setProductSearch] = useState('');
+  const [isProductDropdownOpen, setIsProductDropdownOpen] = useState(false);
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsProductDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
   const [quantity, setQuantity] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
   const [totalCost, setTotalCost] = useState('');
@@ -31,48 +44,54 @@ export function ReturnInwards() {
     }
   }, [quantity, sellingPrice]);
 
-  // Pre-fill selling price when product changes
-  useEffect(() => {
-    if (productId) {
-      const product = products.find(p => p.id === productId);
-      if (product) {
-        const priceToUse = product.sellingPrice || product.price || 0;
-        if (priceToUse > 0) {
-          setSellingPrice(formatCurrencyInput(priceToUse.toString()));
-        } else {
-          setSellingPrice('');
-        }
-      }
-    } else {
-      setSellingPrice('');
-    }
-  }, [productId, products]);
-
   const activeTransactions = transactions.filter(t => t.businessId === currentBusiness?.id);
 
-  const soldQuantities = React.useMemo(() => {
-    const qtySold: Record<string, number> = {};
+  // Pre-fill selling price when product changes
+  const soldItems = React.useMemo(() => {
+    const qtySold: Record<string, { qty: number, name: string, price: number, productId: string, variantId?: string }> = {};
     
     // First iterate through sales transactions
     activeTransactions.filter(t => t.type === 'sale').forEach(sale => {
       sale.items?.forEach(item => {
-        if (!qtySold[item.productId]) qtySold[item.productId] = 0;
-        qtySold[item.productId] += item.quantity;
+        const key = item.variantId ? `${item.productId}|${item.variantId}` : item.productId;
+        if (!qtySold[key]) {
+           qtySold[key] = { qty: 0, name: item.name, price: item.price, productId: item.productId, variantId: item.variantId };
+        }
+        qtySold[key].qty += item.quantity;
       });
     });
 
     // Subtract existing returns
     activeTransactions.filter(t => t.type === 'return_inwards').forEach(ret => {
       if (ret.productId && ret.quantity) {
-        if (!qtySold[ret.productId]) qtySold[ret.productId] = 0;
-        qtySold[ret.productId] -= ret.quantity;
+        const key = ret.variantId ? `${ret.productId}|${ret.variantId}` : ret.productId;
+        if (qtySold[key]) {
+          qtySold[key].qty -= ret.quantity;
+        }
       }
     });
 
-    return qtySold;
+    return Object.entries(qtySold)
+      .map(([id, data]) => ({ id, ...data }))
+      .filter(item => item.qty > 0)
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [activeTransactions]);
 
-  const availableProductsForReturn = products.filter(p => !p.isArchived && (soldQuantities[p.id] || 0) > 0).sort((a, b) => a.name.localeCompare(b.name));
+  const selectedItemData = React.useMemo(() => {
+    return soldItems.find(i => i.id === selectedItemId);
+  }, [selectedItemId, soldItems]);
+
+  useEffect(() => {
+    if (selectedItemData) {
+      if (selectedItemData.price > 0) {
+        setSellingPrice(formatCurrencyInput(selectedItemData.price.toString()));
+      } else {
+        setSellingPrice('');
+      }
+    } else {
+      setSellingPrice('');
+    }
+  }, [selectedItemData]);
 
   const returnsInwards = activeTransactions
     .filter(t => t.type === 'return_inwards')
@@ -93,7 +112,7 @@ export function ReturnInwards() {
       return;
     }
     const num = parseFloat(val);
-    const maxQty = productId && soldQuantities[productId] ? soldQuantities[productId] : 0;
+    const maxQty = selectedItemData ? selectedItemData.qty : 0;
     
     if (maxQty > 0 && num > maxQty) {
       setQuantity(maxQty.toString());
@@ -102,14 +121,14 @@ export function ReturnInwards() {
     }
   };
 
-  const isFormValid = productId && parseFloat(quantity) > 0 && parseCurrencyInput(sellingPrice) > 0 && note.trim().length > 0;
+  const isFormValid = selectedItemId && parseFloat(quantity) > 0 && parseCurrencyInput(sellingPrice) > 0 && note.trim().length > 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const amountNum = parseCurrencyInput(totalCost);
-    if (!productId || amountNum <= 0) return;
+    if (!selectedItemId || !selectedItemData || amountNum <= 0) return;
 
-    const product = products.find(p => p.id === productId);
+    const product = products.find(p => p.id === selectedItemData.productId);
     const qtyNum = parseFloat(quantity) || 1;
 
     // Combine date and time
@@ -125,22 +144,31 @@ export function ReturnInwards() {
       paymentType: 'cash', 
       category: 'Returns',
       note: note,
-      productId: productId,
+      productId: selectedItemData.productId,
+      variantId: selectedItemData.variantId,
       quantity: qtyNum,
       isGoodForResale: isGoodForResale
     });
 
-    logAction('RETURN_INWARDS', 'transaction', productId || 'unknown', `Processed return inwards for ${qtyNum} of ${product?.name || 'unknown'}`);
+    logAction('RETURN_INWARDS', 'transaction', selectedItemData.productId, `Processed return inwards for ${qtyNum} of ${selectedItemData.name}`);
 
     if (isGoodForResale && product) {
-      updateProduct(productId, {
-        stock: (product.stock || 0) + qtyNum,
-        quantity: (product.quantity || 0) + qtyNum
-      });
+      if (selectedItemData.variantId && product.variants) {
+         const updatedVariants = product.variants.map(v => 
+            v.id === selectedItemData.variantId ? { ...v, quantity: v.quantity + qtyNum } : v
+         );
+         updateProduct(product.id, { variants: updatedVariants });
+      } else {
+         updateProduct(product.id, {
+           stock: (product.stock || 0) + qtyNum,
+           quantity: (product.quantity || 0) + qtyNum
+         });
+      }
     }
 
     // Reset form
-    setProductId('');
+    setSelectedItemId('');
+    setProductSearch('');
     setQuantity('');
     setSellingPrice('');
     setTotalCost('');
@@ -172,23 +200,60 @@ export function ReturnInwards() {
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="space-y-2">
           <label className="text-sm font-semibold text-[#4b5563]">Product</label>
-          <div className="relative">
-            <select
-              required
-              value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-              className="w-full px-4 py-3.5 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#f9a87f] outline-none appearance-none"
+          <div className="relative" ref={dropdownRef}>
+            <div 
+              className={cn(
+                "w-full px-4 py-3.5 bg-white border rounded-xl flex items-center justify-between cursor-pointer",
+                isProductDropdownOpen ? "border-[#f9a87f] ring-2 ring-[#f9a87f]" : "border-gray-200"
+              )}
+              onClick={() => setIsProductDropdownOpen(!isProductDropdownOpen)}
             >
-              <option value="">Select a product...</option>
-              {availableProductsForReturn.map(p => (
-                <option key={p.id} value={p.id}>{p.name} ({soldQuantities[p.id]} sold)</option>
-              ))}
-            </select>
-            <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400">
+              <span className={selectedItemId ? "text-gray-900" : "text-gray-400"}>
+                {selectedItemData ? `${selectedItemData.name} (${selectedItemData.qty} sold)` : "Search and select a product..."}
+              </span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400 transform transition-transform">
                 <path d="M6 9l6 6 6-6"/>
               </svg>
             </div>
+            
+            {isProductDropdownOpen && (
+              <div className="absolute z-50 w-full mt-2 bg-white border border-gray-100 shadow-xl rounded-xl overflow-hidden">
+                <div className="p-2 border-b border-gray-100">
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder="Type to search products..."
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    className="w-full px-3 py-2 bg-gray-50 border border-transparent focus:border-[#f9a87f] focus:bg-white rounded-lg text-sm outline-none transition-all"
+                  />
+                </div>
+                <div className="max-h-60 overflow-y-auto">
+                  {soldItems.filter(item => item.name.toLowerCase().includes(productSearch.toLowerCase())).map(item => (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        setSelectedItemId(item.id);
+                        setIsProductDropdownOpen(false);
+                        setProductSearch('');
+                      }}
+                      className={cn(
+                        "px-4 py-3 cursor-pointer hover:bg-orange-50 transition-colors flex items-center justify-between",
+                        selectedItemId === item.id && "bg-orange-50/50"
+                      )}
+                    >
+                      <span className="font-medium text-gray-900">{item.name}</span>
+                      <span className="text-xs font-bold text-orange-600 bg-orange-100 px-2 py-1 rounded-md">{item.qty} sold</span>
+                    </div>
+                  ))}
+                  {soldItems.filter(item => item.name.toLowerCase().includes(productSearch.toLowerCase())).length === 0 && (
+                    <div className="p-4 text-center text-sm text-gray-500">
+                      No products found
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -201,7 +266,7 @@ export function ReturnInwards() {
               placeholder="0"
               min="0.01"
               step="any"
-              max={productId ? soldQuantities[productId] : undefined}
+              max={selectedItemData ? selectedItemData.qty : undefined}
               value={quantity}
               onChange={handleQuantityChange}
               className="w-full px-4 py-3.5 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#f9a87f] outline-none"
@@ -312,11 +377,13 @@ export function ReturnInwards() {
         <div className="space-y-3">
           {returnsInwards.slice(0, limit).map((t) => {
             const prod = products.find(p => p.id === t.productId);
+            const variant = prod?.variants?.find(v => v.id === t.variantId);
+            const displayName = variant ? `${prod?.name} - ${variant.name}` : (prod?.name || 'Unknown Product');
             return (
               <div key={t.id} className="bg-white rounded-[1.5rem] p-5 shadow-sm border border-gray-100 flex flex-col gap-2">
                 <div className="flex justify-between items-start">
                   <div>
-                    <h4 className="font-bold text-gray-900">{prod?.name || 'Unknown Product'}</h4>
+                    <h4 className="font-bold text-gray-900">{displayName}</h4>
                     <p className="text-xs text-gray-500 mt-0.5">
                       {format(parseToLocalDate(t.date), 'MMM dd, yyyy h:mm aa')}
                     </p>

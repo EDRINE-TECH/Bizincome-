@@ -963,8 +963,8 @@ export const useAppStore = create<AppState>()(
             }));
             return true;
           }
-        } catch (e) {
-          console.error("Manual pull from cloud failed:", e);
+        } catch (e: any) {
+          console.warn("Manual pull from cloud failed:", e.message);
         }
         return false;
       },
