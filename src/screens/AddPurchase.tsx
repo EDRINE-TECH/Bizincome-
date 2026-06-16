@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '../store/useStore';
 import { format } from 'date-fns';
 import { ArrowLeft, FileText } from 'lucide-react';
@@ -26,8 +26,10 @@ export function AddPurchase() {
   const [autoDeduct, setAutoDeduct] = useState(false);
   const [dueDate, setDueDate] = useState('');
 
+  const hasInitializedEdit = useRef(false);
+
   useEffect(() => {
-    if (editId) {
+    if (editId && !hasInitializedEdit.current) {
       const transactionToEdit = activeTransactions.find(t => t.id === editId);
       if (transactionToEdit) {
         setDate(transactionToEdit.date.includes('T') ? transactionToEdit.date.split('T')[0] : transactionToEdit.date);
@@ -39,6 +41,7 @@ export function AddPurchase() {
         setRecurringFrequency(transactionToEdit.recurringFrequency || 'none');
         setAutoDeduct(transactionToEdit.autoDeduct || false);
         setDueDate(transactionToEdit.dueDate || '');
+        hasInitializedEdit.current = true;
       }
     }
   }, [editId, activeTransactions]);

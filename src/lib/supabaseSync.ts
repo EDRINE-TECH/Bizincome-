@@ -359,6 +359,7 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
       .from('businesses')
       .select('*')
       .in('id', validBusinessIds)
+      .limit(10000)
       .then(({ data, error }) => {
         if (error) {
           console.warn("Supabase fetch businesses error:", error.message);
@@ -374,6 +375,7 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
     const fetchUsers = supabase
       .from('users')
       .select('*')
+      .limit(10000)
       .then(({ data, error }) => {
         if (!error && data) {
           result.users = data.map(r => fromDbRecord('users', r));
@@ -389,6 +391,7 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
         .from(mapping.table)
         .select('*')
         .in('business_id', validBusinessIds)
+        .limit(10000)
         .then(({ data, error }) => {
           if (!error && data) {
             result[storeKey] = data.map(r => fromDbRecord(storeKey, r));
@@ -411,6 +414,7 @@ export async function pullAllFromSupabase(businessIds: string[] = [], userId: st
         .from(tx.table)
         .select('*')
         .in('business_id', validBusinessIds)
+        .limit(10000)
         .then(({ data, error }) => {
           if (!error && data) {
             txResults.push({ type: tx.type, data });

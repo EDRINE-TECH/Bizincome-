@@ -207,6 +207,7 @@ interface AppState {
   loginWithEmail: (email: string, password: string, activationCode?: string) => Promise<{ success: boolean; error?: string; isExpired?: boolean; businessId?: string }>;
   signupWithEmail: (email: string, password: string, businessName: string, location?: string, district?: string, whatsapp?: string) => Promise<{ success: boolean; error?: string }>;
   getBusinessCode: (email: string, password: string) => Promise<{ success: boolean; code?: string; error?: string }>;
+  handleRealtimeSyncEvent: (table: string, eventType: string, newRecord: any, oldRecord: any) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -1343,6 +1344,27 @@ export const useAppStore = create<AppState>()(
           console.error("Signup with email failed:", e);
           return { success: false, error: e.message || "An error occurred during sign up." };
         }
+      },
+      handleRealtimeSyncEvent: (table, eventType, newRecord, oldRecord) => {
+        // Find which state key matches this table
+        // Reverse-map standard to custom tables for transactions
+        let storeKey = '';
+        if (['sales', 'expenses', 'returns_inwards', 'returns_outwards', 'transactions'].includes(table)) {
+          storeKey = 'transactions';
+        } else {
+          storeKey = table; // Assuming table name matches state key (users, businesses, products, debts, suppliers, customers, attendances, discrepancies, reminders, targets, discounts)
+        }
+        
+        const state = get() as any;
+        const list = state[storeKey];
+        if (!list || !Array.isArray(list)) return; // Not a managed collection or unrecognized table
+
+        if (eventType === 'DELETE' && oldRecord && oldRecord.id) {
+          console.log(`Realtime delete: ${storeKey} ${oldRecord.id}`);
+          set({
+            [storeKey]: list.filter((item: any) => item.id !== oldRecord.id)
+          });
+        } 
       }
     }),
     { 

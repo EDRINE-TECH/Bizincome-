@@ -3,8 +3,9 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { useAppStore } from '../store/useStore';
 
 export function useRealtimeSync() {
-  const { pullFromCloud, currentUser } = useAppStore();
+  const { pullFromCloud, currentUser, handleRealtimeSyncEvent } = useAppStore();
   const hasPulled = useRef(false);
+  const pullTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (!isSupabaseConfigured() || !currentUser) return;
@@ -22,8 +23,18 @@ export function useRealtimeSync() {
         { event: '*', schema: 'public' },
         (payload) => {
            console.log('Realtime change received!', payload);
-           // Slight debounce could be used, but merging handles it safely.
-           pullFromCloud().catch(err => console.error("Realtime pull error:", err));
+           
+           if (payload.eventType === 'DELETE') {
+             handleRealtimeSyncEvent(payload.table, payload.eventType, payload.new, payload.old);
+           }
+           
+           // Debounce the pull by 1000ms
+           if (pullTimeoutRef.current) {
+             clearTimeout(pullTimeoutRef.current);
+           }
+           pullTimeoutRef.current = setTimeout(() => {
+             pullFromCloud().catch(err => console.error("Realtime pull error:", err));
+           }, 1000);
         }
       )
       .subscribe();
