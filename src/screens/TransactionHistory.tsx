@@ -33,6 +33,7 @@ export function TransactionHistory() {
   }, [activeTab, searchQuery, filterDate]);
 
   const filteredTransactions = [...transactions]
+    .filter(t => t.businessId === currentBusiness?.id)
     .filter(t => t.type === activeTab || 
                  (activeTab === 'expense' && (t.expenses || 0) > 0 && t.type !== 'sale'))
     .filter(t => (t.description || t.category || '').toLowerCase().includes(searchQuery.toLowerCase()))

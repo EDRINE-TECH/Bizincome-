@@ -1310,6 +1310,21 @@ export const useAppStore = create<AppState>()(
           const randStr = Math.random().toString(36).substring(2, 8).toUpperCase();
           const newBizId = (prefix + randStr).substring(0, 8).padEnd(8, 'X');
 
+          // Clear old data when a brand new account is registered
+          set({
+            transactions: [],
+            products: [],
+            debts: [],
+            attendances: [],
+            discrepancies: [],
+            reminders: [],
+            targets: [],
+            discounts: [],
+            suppliers: [],
+            customers: [],
+            summaries: []
+          });
+
           // Create owner user (email acts as name, password acts as pin)
           get().addUser({
             id: userId,
