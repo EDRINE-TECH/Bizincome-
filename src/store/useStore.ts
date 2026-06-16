@@ -357,7 +357,7 @@ export const useAppStore = create<AppState>()(
               set({ currentBusiness: refreshedBiz || null });
             }
           }).catch(err => {
-            console.error('Supabase synchronous load failed:', err);
+            console.warn('Supabase synchronous load failed:', err);
           });
 
           return true;
@@ -1012,7 +1012,7 @@ export const useAppStore = create<AppState>()(
             return { success: false, error: "Database connection failed. Check your Supabase environment setup." };
           }
         } catch (e: any) {
-          console.error("Failed to join business from cloud:", e);
+          console.warn("Failed to join business from cloud:", e);
           return { success: false, error: e.message || "Network error occurred." };
         }
         return { success: false, error: "Unknown error occurred." };
@@ -1117,7 +1117,7 @@ export const useAppStore = create<AppState>()(
                 }
               }
             }).catch(err => {
-              console.error("Background pull failed:", err);
+              console.warn("Background pull failed:", err);
             });
 
             // Only block login if we are missing local business context
@@ -1202,8 +1202,8 @@ export const useAppStore = create<AppState>()(
 
           return { success: true };
         } catch (e: any) {
-          console.error("Login with email failed:", e);
-          return { success: false, error: "An error occurred during login." };
+          console.warn("Login with email failed (network error):", e);
+          return { success: false, error: "An error occurred during login. Please check your connection." };
         }
       },
       getBusinessCode: async (email: string, password: string) => {
@@ -1269,7 +1269,7 @@ export const useAppStore = create<AppState>()(
 
           return { success: true, code: safeBusinessIds[0] };
         } catch (e: any) {
-          console.error("Get business code failed:", e);
+          console.warn("Get business code network error:", e);
           return { success: false, error: "An error occurred fetching the business code." };
         }
       },
@@ -1341,7 +1341,7 @@ export const useAppStore = create<AppState>()(
           
           return { success: true };
         } catch (e: any) {
-          console.error("Signup with email failed:", e);
+          console.warn("Signup with email failed (network):", e);
           return { success: false, error: e.message || "An error occurred during sign up." };
         }
       },

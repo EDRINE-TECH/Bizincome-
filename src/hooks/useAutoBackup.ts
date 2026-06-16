@@ -64,7 +64,7 @@ export function useAutoBackup() {
             });
           }
         } catch (e) {
-          console.error('Auto backup failed', e);
+          console.warn('Auto backup skipped:', e);
         }
       }
     };

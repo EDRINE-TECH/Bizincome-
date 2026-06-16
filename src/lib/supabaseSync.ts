@@ -175,10 +175,10 @@ export async function liveSyncUpsert(storeKey: string, record: any): Promise<voi
     const dbRec = toDbRecord(storeKey, record);
     const { error } = await supabase.from(table).upsert(dbRec);
     if (error) {
-      console.error(`Supabase Sync Error [upsert ${table}]:`, error);
+      console.warn(`Supabase Sync Error [upsert ${table}]:`, error);
     }
   } catch (err) {
-    console.error(`Unexpected Supabase Sync Error [upsert ${table}]:`, err);
+    console.warn(`Unexpected Supabase Sync Error [upsert ${table}]:`, err);
   }
 }
 
@@ -203,10 +203,10 @@ export async function liveSyncDelete(storeKey: string, id: string): Promise<void
   try {
     const { error } = await supabase.from(mapping.table).delete().eq('id', id);
     if (error) {
-      console.error(`Supabase Sync Error [delete ${mapping.table}]:`, error);
+      console.warn(`Supabase Sync Error [delete ${mapping.table}]:`, error);
     }
   } catch (err) {
-    console.error(`Unexpected Supabase Sync Error [delete ${mapping.table}]:`, err);
+    console.warn(`Unexpected Supabase Sync Error [delete ${mapping.table}]:`, err);
   }
 }
 
@@ -235,7 +235,7 @@ export async function liveSyncBulkUpsert(storeKey: string, records: any[]): Prom
       if (!recs.length) continue;
       const dbRecs = recs.map(r => toDbRecord(storeKey, r));
       Promise.resolve(supabase.from(tbl).upsert(dbRecs)).then(({ error }) => {
-        if (error) console.error(`Bulk upsert error [${tbl}]:`, error);
+        if (error) console.warn(`Bulk upsert error [${tbl}]:`, error);
       }).catch((err: any) => console.warn('liveSyncBulkUpsert unhandled err:', err));
     }
     return;
@@ -245,10 +245,10 @@ export async function liveSyncBulkUpsert(storeKey: string, records: any[]): Prom
     const dbRecs = records.map(r => toDbRecord(storeKey, r));
     const { error } = await supabase.from(mapping.table).upsert(dbRecs);
     if (error) {
-      console.error(`Supabase Sync Error [bulk upsert ${mapping.table}]:`, error);
+      console.warn(`Supabase Sync Error [bulk upsert ${mapping.table}]:`, error);
     }
   } catch (err) {
-    console.error(`Unexpected Supabase Sync Error [bulk upsert ${mapping.table}]:`, err);
+    console.warn(`Unexpected Supabase Sync Error [bulk upsert ${mapping.table}]:`, err);
   }
 }
 
@@ -268,7 +268,7 @@ export async function liveSyncSettingsUpsert(businessId: string, settings: any):
       console.warn(`Supabase Settings Sync Error (app_settings):`, error);
     }
   } catch (err) {
-    console.error(`Unexpected Supabase Settings Sync Error:`, err);
+    console.warn(`Unexpected Supabase Settings Sync Error:`, err);
   }
   
   // Also save settings into the businesses metadata as a completely robust fallback
@@ -280,7 +280,7 @@ export async function liveSyncSettingsUpsert(businessId: string, settings: any):
        await supabase.from('businesses').update({ metadata }).eq('id', businessId);
     }
   } catch (e) {
-    console.error(`Settings fallback to business metadata error:`, e);
+    console.warn(`Settings fallback to business metadata error:`, e);
   }
 }
 
@@ -318,8 +318,8 @@ export async function uploadBusinessLogo(businessId: string, file: File): Promis
     const { data } = supabase.storage.from('logos').getPublicUrl(filePath);
     return data?.publicUrl || await fileToDataUrl(file);
   } catch (err) {
-    console.error('Unexpected Supabase Logo Upload Error:', err);
-    return await fileToDataUrl(file);
+    console.warn('Unexpected Supabase Logo Upload Error:', err);
+    return fileToDataUrl(file);
   }
 }
 
@@ -522,6 +522,6 @@ export async function syncFullStateToSupabase(state: any): Promise<void> {
       await liveSyncSettingsUpsert(state.currentBusiness.id, state.settings);
     }
   } catch (err) {
-    console.error('Failed to dump full state to Cloud:', err);
+    console.warn('Failed to dump full state to Cloud:', err);
   }
 }

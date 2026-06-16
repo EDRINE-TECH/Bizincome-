@@ -13,7 +13,7 @@ export function useRealtimeSync() {
     // Pull from cloud once on app startup
     if (!hasPulled.current) {
       hasPulled.current = true;
-      pullFromCloud().catch(err => console.error("Initial pull error:", err));
+      pullFromCloud().catch(err => console.warn("Initial pull error (network):", err));
     }
 
     // Subscribe to any changes across the public schema
@@ -33,7 +33,7 @@ export function useRealtimeSync() {
              clearTimeout(pullTimeoutRef.current);
            }
            pullTimeoutRef.current = setTimeout(() => {
-             pullFromCloud().catch(err => console.error("Realtime pull error:", err));
+             pullFromCloud().catch(err => console.warn("Realtime pull error (network):", err));
            }, 1000);
         }
       )

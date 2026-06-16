@@ -181,7 +181,7 @@ export function AdminGenerator() {
             }
           }
         } catch (e) {
-          console.error("Failed to fetch business by code", e);
+          console.warn("Network error fetching business by code", e);
         }
       } else if (newBusinessCodeInput) {
         // Try local draft first (for same-device testing)
