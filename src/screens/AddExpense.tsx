@@ -8,7 +8,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 export function AddExpense() {
   const { addTransaction, updateTransaction, transactions, currentBusiness } = useAppStore();
   
-  const activeTransactions = transactions.filter(t => t.businessId === currentBusiness?.id);
+  const activeTransactions = React.useMemo(() => transactions.filter(t => t.businessId === currentBusiness?.id), [transactions, currentBusiness?.id]);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const editId = searchParams.get('edit');

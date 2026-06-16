@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../store/useStore';
 import { format } from 'date-fns';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Trash2, Edit2 } from 'lucide-react';
 import { cn, formatCurrencyInput, parseCurrencyInput, parseToLocalDate } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
 export function ReturnOutwards() {
-  const { transactions, currentBusiness, addTransaction, products, updateProduct, suppliers, debts, updateDebt, logAction } = useAppStore();
+  const { transactions, currentBusiness, addTransaction, products, updateProduct, deleteTransaction, suppliers, debts, updateDebt, logAction } = useAppStore();
   const navigate = useNavigate();
 
-  const activeTransactions = transactions.filter(t => t.businessId === currentBusiness?.id);
+  const activeTransactions = React.useMemo(() => transactions.filter(t => t.businessId === currentBusiness?.id), [transactions, currentBusiness?.id]);
   const returnsOutwards = activeTransactions
     .filter(t => t.type === 'return_outwards')
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -127,6 +127,62 @@ export function ReturnOutwards() {
       setSupplierName('');
     }
   }, [selectedItemData, products, suppliers, currentBusiness]);
+
+  const handleDeleteReturnOutward = (t: any) => {
+    const product = products.find(p => p.id === t.productId);
+    if (product) {
+      if (t.variantId && product.variants) {
+         const updatedVariants = product.variants.map((v: any) => 
+            v.id === t.variantId ? { ...v, quantity: v.quantity + (t.quantity || 1) } : v
+         );
+         updateProduct(product.id, { variants: updatedVariants });
+      } else {
+         updateProduct(product.id, {
+           stock: (product.stock || 0) + (t.quantity || 1),
+           quantity: (product.quantity || 0) + (t.quantity || 1)
+         });
+      }
+    }
+    deleteTransaction(t.id);
+  };
+
+  const handleEditReturnOutward = (t: any) => {
+    const product = products.find(p => p.id === t.productId);
+    if (product) {
+      if (t.variantId && product.variants) {
+         const updatedVariants = product.variants.map((v: any) => 
+            v.id === t.variantId ? { ...v, quantity: v.quantity + (t.quantity || 1) } : v
+         );
+         updateProduct(product.id, { variants: updatedVariants });
+      } else {
+         updateProduct(product.id, {
+           stock: (product.stock || 0) + (t.quantity || 1),
+           quantity: (product.quantity || 0) + (t.quantity || 1)
+         });
+      }
+    }
+    deleteTransaction(t.id);
+    
+    const idStr = t.variantId ? `${t.productId}|${t.variantId}` : t.productId;
+    setSelectedItemId(idStr);
+    setProductSearch('');
+    setIsProductDropdownOpen(false);
+    
+    const dt = parseToLocalDate(t.date);
+    setDate(format(dt, 'yyyy-MM-dd'));
+    setTime(format(dt, 'HH:mm'));
+    setQuantity((t.quantity || 1).toString());
+    setNote(t.note || '');
+    const val = t.amount && t.quantity ? (Math.abs(t.amount) / t.quantity) : 0;
+    setCostPrice(val ? formatCurrencyInput(val.toString()) : '');
+    // Supplier name lookup could be more complex but we best-effort extract it from note if possible
+    const noteParts = t.note ? t.note.split('Supplier: ') : [];
+    if (noteParts.length > 1) {
+      setSupplierName(noteParts[1].split(' - ')[0]);
+      setNote(noteParts[1].split(' - ').slice(1).join(' - '));
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -425,6 +481,22 @@ export function ReturnOutwards() {
                   <div className="text-right">
                     <p className="font-extrabold text-[#0369a1]">UGX {Math.abs(t.amount || 0).toLocaleString()}</p>
                     <p className="text-xs text-gray-500 mt-0.5">Qty: {t.quantity}</p>
+                    <div className="flex justify-end gap-2 mt-2">
+                      <button
+                        onClick={() => handleEditReturnOutward(t)}
+                        className="p-1.5 bg-gray-50 text-gray-600 rounded hover:bg-gray-100 transition-colors"
+                        title="Edit"
+                      >
+                        <Edit2 size={14} />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteReturnOutward(t)}
+                        className="p-1.5 bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors"
+                        title="Delete"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
                 </div>
 

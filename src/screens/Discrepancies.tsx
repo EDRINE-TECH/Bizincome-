@@ -24,9 +24,7 @@ export function Discrepancies() {
           {activeRecords.length > 0 && (
              <button
                 onClick={() => {
-                  if (confirm('Are you sure you want to clear all discrepancy records?')) {
-                    clearDiscrepancies();
-                  }
+                  clearDiscrepancies();
                 }}
                 className="px-4 py-2 bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400 font-medium rounded-xl hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors flex items-center gap-2"
               >

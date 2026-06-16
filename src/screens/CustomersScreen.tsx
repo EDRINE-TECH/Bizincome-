@@ -20,9 +20,7 @@ export function CustomersScreen() {
   );
 
   const handleDelete = (id: string) => {
-    if (window.confirm('Are you sure you want to delete this customer?')) {
-      deleteCustomer(id);
-    }
+    deleteCustomer(id);
   };
 
   return (

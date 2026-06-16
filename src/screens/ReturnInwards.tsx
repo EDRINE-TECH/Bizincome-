@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../store/useStore';
 import { format } from 'date-fns';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Trash2, Edit2 } from 'lucide-react';
 import { cn, formatCurrencyInput, parseCurrencyInput, parseToLocalDate } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
 export function ReturnInwards() {
-  const { transactions, currentBusiness, addTransaction, products, updateProduct, logAction } = useAppStore();
+  const { transactions, currentBusiness, addTransaction, products, updateProduct, deleteTransaction, logAction } = useAppStore();
   const navigate = useNavigate();
 
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
@@ -44,7 +44,7 @@ export function ReturnInwards() {
     }
   }, [quantity, sellingPrice]);
 
-  const activeTransactions = transactions.filter(t => t.businessId === currentBusiness?.id);
+  const activeTransactions = React.useMemo(() => transactions.filter(t => t.businessId === currentBusiness?.id), [transactions, currentBusiness?.id]);
 
   // Pre-fill selling price when product changes
   const soldItems = React.useMemo(() => {
@@ -104,6 +104,57 @@ export function ReturnInwards() {
   const todayReturnsTotalBad = returnsInwards
     .filter(t => format(parseToLocalDate(t.date), 'yyyy-MM-dd') === date && t.isGoodForResale === false)
     .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
+
+  const handleDeleteReturnInward = (t: any) => {
+    const product = products.find(p => p.id === t.productId);
+    if (t.isGoodForResale && product) {
+      if (t.variantId && product.variants) {
+         const updatedVariants = product.variants.map((v: any) => 
+            v.id === t.variantId ? { ...v, quantity: Math.max(0, v.quantity - (t.quantity || 1)) } : v
+         );
+         updateProduct(product.id, { variants: updatedVariants });
+      } else {
+         updateProduct(product.id, {
+           stock: Math.max(0, (product.stock || 0) - (t.quantity || 1)),
+           quantity: Math.max(0, (product.quantity || 0) - (t.quantity || 1))
+         });
+      }
+    }
+    deleteTransaction(t.id);
+  };
+
+  const handleEditReturnInward = (t: any) => {
+    const product = products.find(p => p.id === t.productId);
+    if (t.isGoodForResale && product) {
+      if (t.variantId && product.variants) {
+         const updatedVariants = product.variants.map((v: any) => 
+            v.id === t.variantId ? { ...v, quantity: Math.max(0, v.quantity - (t.quantity || 1)) } : v
+         );
+         updateProduct(product.id, { variants: updatedVariants });
+      } else {
+         updateProduct(product.id, {
+           stock: Math.max(0, (product.stock || 0) - (t.quantity || 1)),
+           quantity: Math.max(0, (product.quantity || 0) - (t.quantity || 1))
+         });
+      }
+    }
+    deleteTransaction(t.id);
+    
+    const idStr = t.variantId ? `${t.productId}|${t.variantId}` : t.productId;
+    setSelectedItemId(idStr);
+    setProductSearch('');
+    setIsProductDropdownOpen(false);
+    
+    const dt = parseToLocalDate(t.date);
+    setDate(format(dt, 'yyyy-MM-dd'));
+    setTime(format(dt, 'HH:mm'));
+    setQuantity((t.quantity || 1).toString());
+    setNote(t.note || '');
+    setIsGoodForResale(t.isGoodForResale ?? true);
+    const val = t.amount && t.quantity ? (Math.abs(t.amount) / t.quantity) : 0;
+    setSellingPrice(val ? formatCurrencyInput(val.toString()) : '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -389,8 +440,24 @@ export function ReturnInwards() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-extrabold text-[#d97706]">UGX {(t.amount || 0).toLocaleString()}</p>
+                    <p className="font-extrabold text-[#d97706]">UGX {Math.abs(t.amount || 0).toLocaleString()}</p>
                     <p className="text-xs text-gray-500 mt-0.5">Qty: {t.quantity}</p>
+                    <div className="flex justify-end gap-2 mt-2">
+                      <button
+                        onClick={() => handleEditReturnInward(t)}
+                        className="p-1.5 bg-gray-50 text-gray-600 rounded hover:bg-gray-100 transition-colors"
+                        title="Edit"
+                      >
+                        <Edit2 size={14} />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteReturnInward(t)}
+                        className="p-1.5 bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors"
+                        title="Delete"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
                 </div>
                 

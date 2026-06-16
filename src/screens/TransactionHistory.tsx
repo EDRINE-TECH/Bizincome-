@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../store/useStore';
-import { History as HistoryIcon, ArrowUpRight, ArrowDownRight, Search, FileText, Info, X, Send } from 'lucide-react';
+import { History as HistoryIcon, ArrowUpRight, ArrowDownRight, Search, FileText, Info, X, Send, Trash2, Edit2 } from 'lucide-react';
 import { cn, parseToLocalDate } from '../lib/utils';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 
 export function TransactionHistory() {
-  const { transactions, currentBusiness } = useAppStore();
+  const { transactions, currentBusiness, deleteTransaction, products, updateProduct } = useAppStore();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'sale' | 'expense'>('sale');
@@ -63,6 +63,44 @@ export function TransactionHistory() {
   const handleOpenExpense = (tx: any) => {
     setSelectedTx(tx);
     setIsExpenseModalOpen(true);
+  };
+
+  const handleDeleteSale = (t: any) => {
+    if (t.items && t.items.length > 0) {
+      t.items.forEach((item: any) => {
+        const product = products.find(p => p.id === item.productId);
+        if (product) {
+          if (item.variantId && product.variants) {
+            const updatedVariants = product.variants.map((v: any) => 
+              v.id === item.variantId ? { ...v, quantity: v.quantity + (item.quantity || 1) } : v
+            );
+            updateProduct(product.id, { variants: updatedVariants });
+          } else {
+            updateProduct(product.id, {
+              stock: (product.stock || 0) + (item.quantity || 1),
+              quantity: (product.quantity || 0) + (item.quantity || 1)
+            });
+          }
+        }
+      });
+    } else if (t.productId) {
+      const product = products.find(p => p.id === t.productId);
+      if (product) {
+        updateProduct(product.id, {
+          stock: (product.stock || 0) + (t.quantity || 1),
+          quantity: (product.quantity || 0) + (t.quantity || 1)
+        });
+      }
+    }
+    deleteTransaction(t.id);
+  };
+
+  const handleDeleteExpense = (t: any) => {
+    deleteTransaction(t.id);
+  };
+
+  const handleEditExpense = (t: any) => {
+    navigate(`/expenses?edit=${t.id}`);
   };
 
   const getReceiptText = (tx: any) => {
@@ -192,21 +230,48 @@ export function TransactionHistory() {
                     </p>
                   </td>
                   <td className="px-6 py-4 text-right">
-                    {t.type === 'sale' ? (
-                      <button 
-                        onClick={() => handleOpenReceipt(t)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold hover:bg-blue-100 transition-colors"
-                      >
-                        <FileText size={14} /> Receipt
-                      </button>
-                    ) : (
-                      <button 
-                        onClick={() => handleOpenExpense(t)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-600 rounded-lg text-xs font-bold hover:bg-gray-200 transition-colors"
-                      >
-                        <Info size={14} /> Details
-                      </button>
-                    )}
+                    <div className="flex items-center justify-end gap-2">
+                      {t.type === 'sale' ? (
+                        <>
+                          <button 
+                            onClick={() => handleOpenReceipt(t)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold hover:bg-blue-100 transition-colors"
+                          >
+                            <FileText size={14} /> Receipt
+                          </button>
+                          <button
+                            onClick={() => handleDeleteSale(t)}
+                            className="inline-flex items-center justify-center w-8 h-8 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors"
+                            title="Delete Sale"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button 
+                            onClick={() => handleOpenExpense(t)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-600 rounded-lg text-xs font-bold hover:bg-gray-200 transition-colors"
+                          >
+                            <Info size={14} /> Details
+                          </button>
+                          <button
+                            onClick={() => handleEditExpense(t)}
+                            className="inline-flex items-center justify-center w-8 h-8 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-100 transition-colors"
+                            title="Edit Expense"
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteExpense(t)}
+                            className="inline-flex items-center justify-center w-8 h-8 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors"
+                            title="Delete Expense"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

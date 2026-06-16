@@ -131,14 +131,12 @@ export function Attendance() {
   };
 
   const handleDeleteAll = () => {
-    if (window.confirm('WARNING: Are you sure you want to delete all attendance records? A PDF copy will be downloaded automatically first.')) {
-      try {
-        handleDownloadPDF();
-      } catch (err) {
-        console.error('Error generating PDF before clearing:', err);
-      }
-      clearAttendances();
+    try {
+      handleDownloadPDF();
+    } catch (err) {
+      console.error('Error generating PDF before clearing:', err);
     }
+    clearAttendances();
   };
 
   const handleSelect = (id: string) => {

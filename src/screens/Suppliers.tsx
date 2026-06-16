@@ -185,9 +185,7 @@ export function Suppliers() {
                   <Edit2 size={18} />
                 </button>
                 <button 
-                  onClick={() => {
-                    if (confirm('Are you sure you want to delete this supplier?')) deleteSupplier(supplier.id);
-                  }}
+                  onClick={() => deleteSupplier(supplier.id)}
                   className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors"
                 >
                   <Trash2 size={18} />
