@@ -24,17 +24,9 @@ export function useRealtimeSync() {
         (payload) => {
            console.log('Realtime change received!', payload);
            
-           if (payload.eventType === 'DELETE') {
+           if (payload.eventType === 'DELETE' || payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
              handleRealtimeSyncEvent(payload.table, payload.eventType, payload.new, payload.old);
            }
-           
-           // Debounce the pull by 1000ms
-           if (pullTimeoutRef.current) {
-             clearTimeout(pullTimeoutRef.current);
-           }
-           pullTimeoutRef.current = setTimeout(() => {
-             pullFromCloud().catch(err => console.warn("Realtime pull error (network):", err));
-           }, 1000);
         }
       )
       .subscribe();

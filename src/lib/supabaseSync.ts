@@ -114,7 +114,7 @@ function toDbRecord(storeKey: string, record: any): any {
 }
 
 // Utility to convert Supabase records back to store format
-function fromDbRecord(storeKey: string, dbRecord: any): any {
+export function fromDbRecord(storeKey: string, dbRecord: any): any {
   const mapping = TABLE_MAPPINGS[storeKey];
   if (!mapping) return dbRecord;
 

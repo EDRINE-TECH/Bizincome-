@@ -11,7 +11,8 @@ import {
   liveSyncBulkUpsert, 
   liveSyncSettingsUpsert, 
   pullAllFromSupabase,
-  syncFullStateToSupabase
+  syncFullStateToSupabase,
+  fromDbRecord
 } from '../lib/supabaseSync';
 
 export type { Transaction, Product, Debt, Business, User, Attendance };
@@ -1364,7 +1365,26 @@ export const useAppStore = create<AppState>()(
           set({
             [storeKey]: list.filter((item: any) => item.id !== oldRecord.id)
           });
-        } 
+        } else if ((eventType === 'INSERT' || eventType === 'UPDATE') && newRecord && newRecord.id) {
+          const parsedRecord = fromDbRecord(storeKey, newRecord);
+          // Special case mapping for transactions since they are split among tables
+          if (storeKey === 'transactions') {
+            if (table === 'sales') parsedRecord.type = 'sale';
+            if (table === 'expenses') parsedRecord.type = 'expense';
+            if (table === 'returns_inwards') parsedRecord.type = 'return_inwards';
+            if (table === 'returns_outwards') parsedRecord.type = 'return_outwards';
+          }
+          
+          const index = list.findIndex((item: any) => item.id === parsedRecord.id);
+          const newList = [...list];
+          if (index >= 0) {
+            newList[index] = { ...newList[index], ...parsedRecord };
+          } else {
+            // Unshift new item to put at top (most recent)
+            newList.unshift(parsedRecord);
+          }
+          set({ [storeKey]: newList });
+        }
       }
     }),
     { 
