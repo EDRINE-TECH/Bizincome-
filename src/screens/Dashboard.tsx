@@ -70,10 +70,6 @@ export function Dashboard() {
     });
   }, [activeTransactions, dateRange]);
 
-  const totalSalesAllTime = activeTransactions
-    .filter(t => t.type === 'sale')
-    .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
-
   const totalCostOfGoods = activeProducts.reduce((sum, p) => {
     if ((p as any).variants && (p as any).variants.length > 0) {
       return sum + (p as any).variants.reduce((vSum: number, v: any) => {
@@ -91,7 +87,6 @@ export function Dashboard() {
   }, 0);
 
   const totalPurchases = totalCostOfGoods;
-  const goodsAvailableForSale = totalCostOfGoods - totalSalesAllTime;
 
   const totalSales = filteredTransactions.reduce((acc, t) => acc + (t.sales || 0), 0);
   const totalExpenses = filteredTransactions.reduce((acc, t) => acc + (t.expenses || 0), 0);
@@ -459,19 +454,6 @@ export function Dashboard() {
           <div className="mt-auto pt-2 break-words text-wrap">
              <span className="text-xs text-gray-400 font-bold mr-1.5">UGX</span>
              <span className="text-2xl font-black text-gray-900 tracking-tight break-all">{totalPurchases.toLocaleString()}</span>
-          </div>
-        </div>
-
-        <div className="min-w-[75%] sm:min-w-[240px] flex-shrink-0 snap-start bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col">
-          <div className="flex items-center gap-3 mb-5">
-            <div className="bg-purple-50 text-purple-600 p-2.5 rounded-[0.8rem] shrink-0">
-              <Layers size={20} strokeWidth={2.5} />
-            </div>
-            <span className="text-sm text-gray-500 font-medium tracking-wide leading-tight">Goods Available for Sale</span>
-          </div>
-          <div className="mt-auto pt-2 break-words text-wrap">
-             <span className="text-xs text-gray-400 font-bold mr-1.5">UGX</span>
-             <span className="text-2xl font-black text-gray-900 tracking-tight break-all">{goodsAvailableForSale.toLocaleString()}</span>
           </div>
         </div>
       </div>
