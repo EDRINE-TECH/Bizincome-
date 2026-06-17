@@ -35,11 +35,11 @@ export function LoginScreen() {
   const [showExistingCodeModal, setShowExistingCodeModal] = useState(false);
   const [existingEmail, setExistingEmail] = useState('');
   const [existingPassword, setExistingPassword] = useState('');
-  const [generatedExistingCode, setGeneratedExistingCode] = useState('');
   const [showExistingPassword, setShowExistingPassword] = useState(false);
   
   const [deviceActivationCode, setDeviceActivationCode] = useState('');
   const [copied, setCopied] = useState(false);
+  const [generatedExistingCode, setGeneratedExistingCode] = useState('');
 
   // Forgot PIN state
   const [showForgotPin, setShowForgotPin] = useState(false);
@@ -136,8 +136,7 @@ export function LoginScreen() {
     setFpConfirmPassword('');
   };
 
-  const handleGenerateExistingCode = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGenerateExistingCode = async () => {
     setErrorMsg('');
     setLoading(true);
 
@@ -283,7 +282,7 @@ export function LoginScreen() {
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl w-full max-w-sm shadow-xl relative animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh] overflow-hidden">
             <button 
-              onClick={() => { setShowExistingCodeModal(false); setGeneratedExistingCode(''); setExistingEmail(''); setExistingPassword(''); setDeviceActivationCode(''); }}
+              onClick={() => { setShowExistingCodeModal(false); setExistingEmail(''); setExistingPassword(''); setDeviceActivationCode(''); }}
               className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 z-10"
             >
               <div className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 bg-white/50 text-xl leading-none">&times;</div>
@@ -295,209 +294,166 @@ export function LoginScreen() {
               </div>
               <h2 className="text-xl font-bold text-gray-900 mb-2">Existing Business</h2>
               
-              {generatedExistingCode ? (
-              <div>
-                <p className="text-gray-500 text-sm mb-6">Give this code to your Admin to activate your business on this device.</p>
-                <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 text-center mb-4 relative">
-                  <p className="text-xs font-bold text-blue-600 uppercase tracking-widest mb-2">Business Code</p>
-                  <p className="text-2xl font-bold text-gray-900 tracking-widest">{generatedExistingCode}</p>
-                </div>
-                
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(generatedExistingCode);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  }}
-                  className="w-full flex items-center justify-center gap-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold py-3 rounded-xl shadow-sm transition-all mb-8"
-                >
-                  {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} />}
-                  {copied ? 'Copied!' : 'Copy Code'}
-                </button>
-
-                <div className="border-t border-gray-100 pt-6 mb-6 space-y-4">
-                  <div>
-                    <p className="text-gray-900 font-bold">Activate Device</p>
-                    <p className="text-gray-500 text-xs">Verify your login details and paste the activation code securely provided by your admin below.</p>
+              <p className="text-gray-500 text-sm mb-6">Verify your login details and paste the activation code securely provided by your admin below.</p>
+              
+              <div className="space-y-4 mb-6">
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Owner / Staff Email</label>
+                  <div className="relative">
+                    <Mail size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                    <input 
+                      type="email" 
+                      value={existingEmail}
+                      onChange={e => setExistingEmail(e.target.value)}
+                      className="w-full bg-white border-2 border-gray-300 rounded-xl pl-10 pr-4 py-2.5 text-sm font-semibold outline-none focus:border-blue-600 shadow-sm transition-colors text-gray-900" 
+                      placeholder="owner@business.com"
+                    />
                   </div>
-
-                  <div>
-                    <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Owner / Staff Email</label>
-                    <div className="relative">
-                      <Mail size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-                      <input 
-                        type="email" 
-                        value={existingEmail}
-                        onChange={e => setExistingEmail(e.target.value)}
-                        className="w-full bg-white border-2 border-gray-300 rounded-xl pl-10 pr-4 py-2.5 text-sm font-semibold outline-none focus:border-blue-600 shadow-sm transition-colors text-gray-900" 
-                        placeholder="owner@business.com"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Password</label>
-                    <div className="relative">
-                      <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-                      <input 
-                        type="password" 
-                        value={existingPassword}
-                        onChange={e => setExistingPassword(e.target.value)}
-                        className="w-full bg-white border-2 border-gray-300 rounded-xl pl-10 pr-4 py-2.5 text-sm font-semibold outline-none focus:border-blue-600 shadow-sm transition-colors text-gray-900" 
-                        placeholder="••••••••"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Activation Code</label>
-                    <div className="relative">
-                      <Key size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-                      <input 
-                        type="text" 
-                        value={deviceActivationCode}
-                        onChange={e => setDeviceActivationCode(e.target.value)}
-                        className="w-full bg-white border-2 border-gray-300 rounded-xl pl-12 pr-4 py-3 text-sm font-semibold outline-none focus:border-blue-600 transition-colors text-gray-950 shadow-sm" 
-                        placeholder="Paste activation code..."
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={async () => {
-                      setErrorMsg('');
-                      if (!existingEmail.trim() || !existingPassword.trim()) {
-                        setErrorMsg('Please confirm your Email and Password');
-                        return;
-                      }
-                      if (!deviceActivationCode.trim()) {
-                        setErrorMsg('Please paste the activation code');
-                        return;
-                      }
-                      setLoading(true);
-                      try {
-                        const decoded = JSON.parse(atob(deviceActivationCode.trim()));
-                        if (decoded && decoded.bId) {
-                          if (decoded.codeExp && Date.now() > decoded.codeExp) {
-                            setErrorMsg('This activation code has expired (30m limit). Please request a new one.');
-                            setLoading(false);
-                            return;
-                          }
-                          if (decoded.exp && Date.now() > decoded.exp) {
-                            setErrorMsg('The subscription duration for this code is already in the past.');
-                            setLoading(false);
-                            return;
-                          }
-
-                          // 1. Authenticate with provided credentials first so Supabase queries run on an active session
-                          const loginRes = await useAppStore.getState().loginWithEmail(existingEmail, existingPassword);
-                          if (!loginRes.success) {
-                            setErrorMsg(loginRes.error || 'Failed to login with provided details');
-                            setLoading(false);
-                            return;
-                          }
-
-                          // 2. Perform joinBusiness now that the session is authenticated (meaning RLS allows reading)
-                          const joinRes = await useAppStore.getState().joinBusiness(decoded.bId);
-                          if (!joinRes.success) {
-                            setErrorMsg(joinRes.error || 'Failed to join business after authenticating');
-                            setLoading(false);
-                            return;
-                          }
-
-                          const expiresAt = decoded.exp || 0;
-                          
-                          // Write to localStorage for consistency
-                          localStorage.setItem('biz_activation_code', deviceActivationCode.trim());
-
-                          // 3. Update local store and sync settings to Supabase
-                          useAppStore.getState().updateSettings({
-                            activationCode: deviceActivationCode.trim(),
-                            activationExpiresAt: expiresAt,
-                            planType: decoded.t
-                          });
-
-                          setShowExistingCodeModal(false);
-                        } else {
-                          setErrorMsg('Invalid activation code structure');
-                        }
-                      } catch(err) {
-                        setErrorMsg('Invalid activation code format');
-                      }
-                      setLoading(false);
-                    }}
-                    disabled={loading || !deviceActivationCode.trim()}
-                    className="w-full bg-black hover:bg-gray-800 text-white font-bold py-3.5 rounded-xl shadow-lg active:scale-[0.98] transition-all disabled:opacity-70 flex justify-center items-center gap-2"
-                  >
-                    {loading ? (
-                      <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
-                    ) : 'Activate & Login'}
-                  </button>
                 </div>
 
-                <button
-                  onClick={() => setShowExistingCodeModal(false)}
-                  className="w-full bg-white hover:bg-gray-50 border border-gray-200 text-gray-500 font-bold py-3.5 rounded-xl transition-all"
-                >
-                  Cancel
-                </button>
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Password</label>
+                  <div className="relative">
+                    <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                    <input 
+                      type={showExistingPassword ? "text" : "password"} 
+                      value={existingPassword}
+                      onChange={e => setExistingPassword(e.target.value)}
+                      className="w-full bg-white border-2 border-gray-300 rounded-xl pl-10 pr-10 py-2.5 text-sm font-semibold outline-none focus:border-blue-600 shadow-sm transition-colors text-gray-900" 
+                      placeholder="••••••••"
+                    />
+                    <button 
+                      type="button"
+                      onClick={() => setShowExistingPassword(!showExistingPassword)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
+                    >
+                      {showExistingPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  <div className="mt-2 text-right">
+                    <button 
+                      type="button"
+                      onClick={handleGenerateExistingCode}
+                      className="text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                    >
+                      Generate Code for Admin
+                    </button>
+                  </div>
+                </div>
+
+                {generatedExistingCode && (
+                  <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 text-center animate-in fade-in zoom-in duration-200">
+                    <p className="text-[10px] font-bold text-blue-600 uppercase tracking-widest mb-1">Business Code</p>
+                    <p className="text-xl font-black text-gray-900 tracking-[0.15em] bg-white py-1.5 rounded-lg inline-block px-5 border border-blue-200 shadow-sm break-all">
+                      {generatedExistingCode}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(generatedExistingCode);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 2000);
+                      }}
+                      className="mt-3 w-full flex items-center justify-center gap-1.5 text-xs text-blue-700 font-bold hover:text-blue-900 py-2 bg-blue-100/50 hover:bg-blue-200 rounded-lg transition-colors"
+                    >
+                      {copied ? <Check size={14} className="text-green-600" /> : <Copy size={14} />}
+                      {copied ? 'Copied!' : 'Copy Code'}
+                    </button>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Activation Code</label>
+                  <div className="relative">
+                    <Key size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                    <input 
+                      type="text" 
+                      value={deviceActivationCode}
+                      onChange={e => setDeviceActivationCode(e.target.value)}
+                      className="w-full bg-white border-2 border-gray-300 rounded-xl pl-12 pr-4 py-3 text-sm font-semibold outline-none focus:border-blue-600 transition-colors text-gray-950 shadow-sm" 
+                      placeholder="Paste activation code..."
+                    />
+                  </div>
+                </div>
               </div>
-            ) : (
-              <>
-                <p className="text-gray-500 text-sm mb-6">Login below to get your Business Code.</p>
-                
-                <form onSubmit={handleGenerateExistingCode}>
-                  <div className="space-y-4 mb-6">
-                    <div>
-                      <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Business Email</label>
-                      <div className="relative">
-                        <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-                        <input 
-                          type="email" 
-                          value={existingEmail}
-                          onChange={e => setExistingEmail(e.target.value)}
-                          className="w-full bg-white border-2 border-gray-300 text-gray-950 rounded-xl pl-12 pr-4 py-3 text-base font-semibold placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 shadow-sm" 
-                          placeholder="owner@business.com"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-extrabold text-gray-700 uppercase tracking-wider mb-2">Password</label>
-                      <div className="relative">
-                        <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-                        <input 
-                          type={showExistingPassword ? "text" : "password"} 
-                          value={existingPassword}
-                          onChange={e => setExistingPassword(e.target.value)}
-                          className={`w-full bg-white border-2 border-gray-300 text-gray-950 rounded-xl pl-12 pr-12 py-3 text-base placeholder:tracking-normal placeholder:text-gray-400 outline-none focus:border-blue-600 focus:bg-white transition-colors focus:ring-4 focus:ring-blue-100 font-semibold shadow-sm ${showExistingPassword ? 'tracking-normal' : 'tracking-[0.25em]'}`} 
-                          placeholder="••••••••"
-                        />
-                        <button 
-                          type="button"
-                          onClick={() => setShowExistingPassword(!showExistingPassword)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
-                        >
-                          {showExistingPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full bg-gray-900 hover:bg-black text-white font-bold py-3.5 rounded-xl shadow-lg active:scale-[0.98] transition-all disabled:opacity-70 flex justify-center items-center gap-2"
-                  >
-                    {loading ? (
-                      <>
-                        <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
-                        Getting Code...
-                      </>
-                    ) : 'Get Business Code'}
-                  </button>
-                </form>
-              </>
-            )}
+
+              <button
+                onClick={async () => {
+                  setErrorMsg('');
+                  if (!existingEmail.trim() || !existingPassword.trim()) {
+                    setErrorMsg('Please confirm your Email and Password');
+                    return;
+                  }
+                  if (!deviceActivationCode.trim()) {
+                    setErrorMsg('Please paste the activation code');
+                    return;
+                  }
+                  setLoading(true);
+                  try {
+                    const decoded = JSON.parse(atob(deviceActivationCode.trim()));
+                    if (decoded && decoded.bId) {
+                      if (decoded.codeExp && Date.now() > decoded.codeExp) {
+                        setErrorMsg('This activation code has expired (30m limit). Please request a new one.');
+                        setLoading(false);
+                        return;
+                      }
+                      if (decoded.exp && Date.now() > decoded.exp) {
+                        setErrorMsg('The subscription duration for this code is already in the past.');
+                        setLoading(false);
+                        return;
+                      }
+
+                      // 1. Authenticate with provided credentials first so Supabase queries run on an active session
+                      const loginRes = await useAppStore.getState().loginWithEmail(existingEmail, existingPassword);
+                      if (!loginRes.success) {
+                        setErrorMsg(loginRes.error || 'Failed to login with provided details');
+                        setLoading(false);
+                        return;
+                      }
+
+                      // 2. Perform joinBusiness now that the session is authenticated (meaning RLS allows reading)
+                      const joinRes = await useAppStore.getState().joinBusiness(decoded.bId);
+                      if (!joinRes.success) {
+                        setErrorMsg(joinRes.error || 'Failed to join business after authenticating');
+                        setLoading(false);
+                        return;
+                      }
+
+                      const expiresAt = decoded.exp || 0;
+                      
+                      // Write to localStorage for consistency
+                      localStorage.setItem('biz_activation_code', deviceActivationCode.trim());
+
+                      // 3. Update local store and sync settings to Supabase
+                      useAppStore.getState().updateSettings({
+                        activationCode: deviceActivationCode.trim(),
+                        activationExpiresAt: expiresAt,
+                        planType: decoded.t
+                      });
+
+                      setShowExistingCodeModal(false);
+                    } else {
+                      setErrorMsg('Invalid activation code structure');
+                    }
+                  } catch(err) {
+                    setErrorMsg('Invalid activation code format');
+                  }
+                  setLoading(false);
+                }}
+                disabled={loading || !deviceActivationCode.trim()}
+                className="w-full bg-black hover:bg-gray-800 text-white font-bold py-3.5 rounded-xl shadow-lg active:scale-[0.98] transition-all disabled:opacity-70 flex justify-center items-center gap-2 mb-4"
+              >
+                {loading ? (
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent flex-shrink-0 animate-spin rounded-full"></div>
+                ) : 'Activate & Login'}
+              </button>
+
+              <button
+                onClick={() => setShowExistingCodeModal(false)}
+                className="w-full bg-white hover:bg-gray-50 border border-gray-200 text-gray-500 font-bold py-3.5 rounded-xl transition-all"
+              >
+                Cancel
+              </button>
             </div>
           </div>
         </div>
@@ -1020,7 +976,7 @@ export function LoginScreen() {
 
       <div className="mt-8 flex justify-center px-4">
         <button
-          onClick={() => { setShowExistingCodeModal(true); setErrorMsg(''); setGeneratedExistingCode(''); setExistingEmail(''); setExistingPassword(''); }}
+          onClick={() => { setShowExistingCodeModal(true); setErrorMsg(''); setExistingEmail(''); setExistingPassword(''); }}
           className="text-gray-500 hover:text-blue-600 font-bold text-sm bg-white border border-gray-200 shadow-sm py-3 px-6 rounded-xl hover:shadow-md transition-all active:scale-[0.98]"
         >
           Activate the existing business
