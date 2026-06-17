@@ -99,11 +99,11 @@ export function ReturnInwards() {
 
   const todayReturnsTotalGood = returnsInwards
     .filter(t => format(parseToLocalDate(t.date), 'yyyy-MM-dd') === date && t.isGoodForResale !== false)
-    .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
+    .reduce((sum, t) => sum + Math.abs(t.amount || t.sales || 0), 0);
 
   const todayReturnsTotalBad = returnsInwards
     .filter(t => format(parseToLocalDate(t.date), 'yyyy-MM-dd') === date && t.isGoodForResale === false)
-    .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
+    .reduce((sum, t) => sum + Math.abs(t.amount || t.sales || 0), 0);
 
   const handleDeleteReturnInward = (t: any) => {
     const product = products.find(p => p.id === t.productId);
@@ -440,7 +440,7 @@ export function ReturnInwards() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-extrabold text-[#d97706]">UGX {Math.abs(t.amount || 0).toLocaleString()}</p>
+                    <p className="font-extrabold text-[#d97706]">UGX {Math.abs(t.amount || t.sales || 0).toLocaleString()}</p>
                     <p className="text-xs text-gray-500 mt-0.5">Qty: {t.quantity}</p>
                     <div className="flex justify-end gap-2 mt-2">
                       <button

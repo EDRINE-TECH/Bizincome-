@@ -24,7 +24,7 @@ export function ReturnOutwards() {
       const p = products.find(prod => prod.id === t.productId);
       return p?.paymentMethod !== 'credit';
     })
-    .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
+    .reduce((sum, t) => sum + Math.abs(t.amount || t.expenses || 0), 0);
 
   const todayReturnsTotalCredit = returnsOutwards
     .filter(t => {
@@ -32,7 +32,7 @@ export function ReturnOutwards() {
       const p = products.find(prod => prod.id === t.productId);
       return p?.paymentMethod === 'credit';
     })
-    .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
+    .reduce((sum, t) => sum + Math.abs(t.amount || t.expenses || 0), 0);
 
   
   const [selectedItemId, setSelectedItemId] = useState('');
@@ -479,7 +479,7 @@ export function ReturnOutwards() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-extrabold text-[#0369a1]">UGX {Math.abs(t.amount || 0).toLocaleString()}</p>
+                    <p className="font-extrabold text-[#0369a1]">UGX {Math.abs(t.amount || t.expenses || t.sales || 0).toLocaleString()}</p>
                     <p className="text-xs text-gray-500 mt-0.5">Qty: {t.quantity}</p>
                     <div className="flex justify-end gap-2 mt-2">
                       <button

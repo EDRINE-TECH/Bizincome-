@@ -27,7 +27,9 @@ export function Debts() {
   const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null);
   const [invoiceDebt, setInvoiceDebt] = useState<Debt | null>(null);
 
-  const businessDebts = debts.filter(d => d.businessId === currentBusiness?.id && !d.isArchived).reverse();
+  const businessDebts = debts
+    .filter(d => d.businessId === currentBusiness?.id && !d.isArchived)
+    .sort((a, b) => (a.customerName || a.name || '').localeCompare(b.customerName || b.name || ''));
 
   const filteredDebts = businessDebts.filter(d => 
     (d.customerName || d.name || '').toLowerCase().includes(searchTerm.toLowerCase()) &&

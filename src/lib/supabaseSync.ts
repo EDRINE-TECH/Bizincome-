@@ -122,11 +122,18 @@ export function fromDbRecord(storeKey: string, dbRecord: any): any {
 
   // Extract from main columns
   Object.entries(dbRecord).forEach(([dbKey, val]) => {
-    if (dbKey === 'metadata' && val && typeof val === 'object') {
-      Object.entries(val).forEach(([metaKey, metaVal]) => {
-        record[metaKey] = metaVal;
-      });
-    } else {
+    if (dbKey === 'metadata' && val) {
+      try {
+        const parsedVal = typeof val === 'string' ? JSON.parse(val) : val;
+        if (typeof parsedVal === 'object' && parsedVal !== null) {
+          Object.entries(parsedVal).forEach(([metaKey, metaVal]) => {
+            record[metaKey] = metaVal;
+          });
+        }
+      } catch (e) {
+        // ignore parse error or fallback
+      }
+    } else if (dbKey !== 'metadata') {
       const camelKey = REVERSE_KEY_MAP[dbKey] || dbKey;
       record[camelKey] = val;
     }

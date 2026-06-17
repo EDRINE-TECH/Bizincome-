@@ -24,7 +24,9 @@ export function Suppliers() {
     suppliedProducts: []
   });
 
-  const activeSuppliers = (suppliers || []).filter(s => s.businessId === currentBusiness?.id && s.isActive !== false).slice().reverse();
+  const activeSuppliers = (suppliers || [])
+    .filter(s => s.businessId === currentBusiness?.id && s.isActive !== false)
+    .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
   const filteredSuppliers = activeSuppliers.filter(s => 
     s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 

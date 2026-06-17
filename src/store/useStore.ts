@@ -948,21 +948,40 @@ export const useAppStore = create<AppState>()(
           const safeBusinessIds = currentUser.businessIds || [];
           const pulledData = await pullAllFromSupabase(safeBusinessIds, currentUser.id);
           if (pulledData) {
-            set(prev => ({
-              businesses: mergeData(prev.businesses, pulledData.businesses),
-              users: mergeData(prev.users, pulledData.users),
-              products: mergeData(prev.products, pulledData.products),
-              transactions: mergeData(prev.transactions, pulledData.transactions),
-              debts: mergeData(prev.debts, pulledData.debts),
-              suppliers: mergeData(prev.suppliers, pulledData.suppliers),
-              customers: mergeData(prev.customers, pulledData.customers),
-              attendances: mergeData(prev.attendances, pulledData.attendances),
-              discrepancies: mergeData(prev.discrepancies, pulledData.discrepancies),
-              reminders: mergeData(prev.reminders, pulledData.reminders),
-              targets: mergeData(prev.targets, pulledData.targets),
-              discounts: mergeData(prev.discounts, pulledData.discounts),
-              settings: mergeSettings(prev.settings, pulledData.settings),
-            }));
+            set(prev => {
+              const newBusinesses = mergeData(prev.businesses, pulledData.businesses);
+              const newUsers = mergeData(prev.users, pulledData.users);
+              
+              let newCurrentBusiness = prev.currentBusiness;
+              if (newCurrentBusiness) {
+                const refreshedBiz = newBusinesses.find((b: any) => b.id === newCurrentBusiness!.id);
+                if (refreshedBiz) newCurrentBusiness = refreshedBiz;
+              }
+
+              let newCurrentUser = prev.currentUser;
+              if (newCurrentUser) {
+                const refreshedUser = newUsers.find((u: any) => u.id === newCurrentUser!.id);
+                if (refreshedUser) newCurrentUser = refreshedUser;
+              }
+
+              return {
+                businesses: newBusinesses,
+                users: newUsers,
+                currentBusiness: newCurrentBusiness,
+                currentUser: newCurrentUser,
+                products: mergeData(prev.products, pulledData.products),
+                transactions: mergeData(prev.transactions, pulledData.transactions),
+                debts: mergeData(prev.debts, pulledData.debts),
+                suppliers: mergeData(prev.suppliers, pulledData.suppliers),
+                customers: mergeData(prev.customers, pulledData.customers),
+                attendances: mergeData(prev.attendances, pulledData.attendances),
+                discrepancies: mergeData(prev.discrepancies, pulledData.discrepancies),
+                reminders: mergeData(prev.reminders, pulledData.reminders),
+                targets: mergeData(prev.targets, pulledData.targets),
+                discounts: mergeData(prev.discounts, pulledData.discounts),
+                settings: mergeSettings(prev.settings, pulledData.settings),
+              };
+            });
             return true;
           }
         } catch (e: any) {
@@ -1362,6 +1381,20 @@ export const useAppStore = create<AppState>()(
         }
       },
       handleRealtimeSyncEvent: (table, eventType, newRecord, oldRecord) => {
+        const state = get() as any;
+
+        if (table === 'app_settings') {
+          if (eventType === 'INSERT' || eventType === 'UPDATE') {
+            if (newRecord && newRecord.settings_data) {
+               const cbId = state.currentBusiness?.id || (state.currentUser?.businessIds && state.currentUser.businessIds.length > 0 ? state.currentUser.businessIds[0] : null);
+               if (cbId && newRecord.business_id === cbId) {
+                  set({ settings: { ...state.settings, ...newRecord.settings_data } });
+               }
+            }
+          }
+          return;
+        }
+
         // Find which state key matches this table
         // Reverse-map standard to custom tables for transactions
         let storeKey = '';
@@ -1371,15 +1404,21 @@ export const useAppStore = create<AppState>()(
           storeKey = table; // Assuming table name matches state key (users, businesses, products, debts, suppliers, customers, attendances, discrepancies, reminders, targets, discounts)
         }
         
-        const state = get() as any;
         const list = state[storeKey];
         if (!list || !Array.isArray(list)) return; // Not a managed collection or unrecognized table
 
         if (eventType === 'DELETE' && oldRecord && oldRecord.id) {
           console.log(`Realtime delete: ${storeKey} ${oldRecord.id}`);
-          set({
+          let deletePayload: any = {
             [storeKey]: list.filter((item: any) => item.id !== oldRecord.id)
-          });
+          };
+          if (storeKey === 'businesses' && state.currentBusiness?.id === oldRecord.id) {
+            deletePayload.currentBusiness = null;
+          }
+          if (storeKey === 'users' && state.currentUser?.id === oldRecord.id) {
+            deletePayload.currentUser = null;
+          }
+          set(deletePayload);
         } else if ((eventType === 'INSERT' || eventType === 'UPDATE') && newRecord && newRecord.id) {
           const parsedRecord = fromDbRecord(storeKey, newRecord);
           // Special case mapping for transactions since they are split among tables
@@ -1398,7 +1437,17 @@ export const useAppStore = create<AppState>()(
             // Unshift new item to put at top (most recent)
             newList.unshift(parsedRecord);
           }
-          set({ [storeKey]: newList });
+          
+          let updatePayload: any = { [storeKey]: newList };
+          
+          if (storeKey === 'businesses' && state.currentBusiness?.id === parsedRecord.id) {
+            updatePayload.currentBusiness = { ...state.currentBusiness, ...parsedRecord };
+          }
+          if (storeKey === 'users' && state.currentUser?.id === parsedRecord.id) {
+            updatePayload.currentUser = { ...state.currentUser, ...parsedRecord };
+          }
+          
+          set(updatePayload);
         }
       }
     }),
