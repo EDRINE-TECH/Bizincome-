@@ -495,19 +495,6 @@ export function Settings() {
 
       <MenuItem isExpanded={expandedSection === "organization"} onToggle={toggleSection} id="organization" icon={Users} title="Organization">
         <div className="pt-3 -mx-5 -mb-5 px-5 bg-[#f9fafb] dark:bg-gray-800/30 pb-5 rounded-b-[1.25rem] divide-y divide-gray-100 dark:divide-gray-800">
-           <div onClick={() => navigate('/attendance')} className="py-4 flex justify-between items-center bg-transparent cursor-pointer">
-             <div className="flex items-center gap-4">
-                <div className="w-[42px] h-[42px] rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                  <Clock size={20} strokeWidth={2} />
-                </div>
-                <div>
-                   <div className="font-[500] text-gray-900 dark:text-white text-[16px]">Attendance</div>
-                   <div className="text-[13px] text-gray-500">Track staff presence & hours</div>
-                </div>
-             </div>
-             <ChevronRight size={18} className="text-gray-300 dark:text-gray-600" />
-           </div>
-
            <div onClick={() => navigate('/discrepancies')} className="py-4 flex justify-between items-center bg-transparent cursor-pointer">
              <div className="flex items-center gap-4">
                 <div className="w-[42px] h-[42px] rounded-xl bg-orange-50 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
