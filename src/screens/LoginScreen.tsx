@@ -31,6 +31,7 @@ export function LoginScreen() {
   const [signupWhatsapp, setSignupWhatsapp] = useState('');
   const [signupLocation, setSignupLocation] = useState('');
   const [signupDistrict, setSignupDistrict] = useState('');
+  const [showTermsModal, setShowTermsModal] = useState(false);
 
   const [showExistingCodeModal, setShowExistingCodeModal] = useState(false);
   const [existingEmail, setExistingEmail] = useState('');
@@ -233,13 +234,18 @@ export function LoginScreen() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    setLoading(true);
 
     if (!signupBizName.trim() || !signupEmail.trim() || !signupPassword.trim() || !signupWhatsapp.trim() || !signupLocation.trim() || !signupDistrict.trim()) {
       setErrorMsg('Please fill out all fields.');
-      setLoading(false);
       return;
     }
+
+    setShowTermsModal(true);
+  };
+
+  const executeSignup = async () => {
+    setShowTermsModal(false);
+    setLoading(true);
 
     try {
       const res = await signupWithEmail(signupEmail, signupPassword, signupBizName, signupLocation, signupDistrict, signupWhatsapp);
@@ -277,6 +283,80 @@ export function LoginScreen() {
       >
         <ShieldAlert size={20} />
       </button>
+
+      {showTermsModal && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-lg shadow-xl relative animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh] overflow-hidden">
+            <button 
+              onClick={() => setShowTermsModal(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 z-10"
+            >
+              <div className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 bg-white/50 text-xl leading-none">&times;</div>
+            </button>
+            
+            <div className="p-6 overflow-y-auto flex-1">
+              <h2 className="text-xl font-bold text-gray-900 mb-4">Terms and Conditions</h2>
+              <div className="text-sm text-gray-600 space-y-4">
+                <p><strong>BIZ INCOME APP – TERMS AND CONDITIONS</strong></p>
+                <p><strong>1. Acceptance of Terms</strong><br/>
+                By registering, accessing, or using the Biz Income App, users agree to comply with these Terms and Conditions.</p>
+
+                <p><strong>2. Account Registration</strong><br/>
+                Users must provide accurate business information during registration. Each business account must use a valid business email and password.</p>
+
+                <p><strong>3. Multiple User Access</strong><br/>
+                The Biz Income App allows multiple users to access a business account if they are authorized and have valid login credentials. The business owner is responsible for activities performed by users linked to their account.</p>
+
+                <p><strong>4. Account Security</strong><br/>
+                Users are responsible for protecting their email, password, and account information. Biz Income is not responsible for losses resulting from sharing login details with unauthorized persons.</p>
+
+                <p><strong>5. Activation Process</strong><br/>
+                Access to certain services or features may require account activation. Activation is completed after payment is received and confirmed by the app administrator.</p>
+
+                <p><strong>6. Payments</strong><br/>
+                All activation payments must be made through approved payment methods provided by Biz Income. Users should retain payment records as proof of payment.</p>
+
+                <div><strong>7. User Conduct</strong><br/>
+                Users agree not to:
+                <ul className="list-disc pl-5 mt-1">
+                  <li>Use the app for illegal activities</li>
+                  <li>Attempt to hack, disrupt, or damage the system</li>
+                  <li>Share false business information</li>
+                  <li>Abuse or misuse the platform</li>
+                </ul>
+                </div>
+
+                <p><strong>8. Suspension or Termination</strong><br/>
+                Biz Income reserves the right to suspend or terminate accounts that violate these Terms and Conditions.</p>
+
+                <p><strong>9. Service Availability</strong><br/>
+                Biz Income will try to keep services available but does not guarantee uninterrupted operation at all times.</p>
+
+                <p><strong>10. Changes to Terms</strong><br/>
+                Biz Income may update these Terms and Conditions at any time. Continued use of the app means acceptance of updated terms.</p>
+
+                <p><strong>11. Contact Information</strong><br/>
+                For support or questions regarding these terms, contact the Biz Income support team.</p>
+              </div>
+
+              <div className="mt-6 flex flex-col gap-3">
+                <button
+                  onClick={executeSignup}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg active:scale-[0.98] transition-all"
+                >
+                  I Agree, Continue Sign Up
+                </button>
+                <button
+                  onClick={() => setShowTermsModal(false)}
+                  className="w-full bg-white hover:bg-gray-50 border border-gray-200 text-gray-500 font-bold py-3.5 rounded-xl transition-all"
+                >
+                  Decline
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showExistingCodeModal && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
