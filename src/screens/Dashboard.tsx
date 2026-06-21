@@ -71,18 +71,18 @@ export function Dashboard() {
   }, [activeTransactions, dateRange]);
 
   const totalCostOfGoods = activeProducts.reduce((sum, p) => {
-    if ((p as any).variants && (p as any).variants.length > 0) {
-      return sum + (p as any).variants.reduce((vSum: number, v: any) => {
+    if (p.variants && p.variants.length > 0) {
+      return sum + p.variants.reduce((vSum: number, v: any) => {
         const qty = v.quantity || 0;
         const bp = v.buyingPrice || 0;
         const exps = (v.expenses || []).reduce((eSum: number, e: any) => eSum + (e.amount || 0), 0);
-        return vSum + (qty * bp) + exps;
+        return vSum + (v.accumulatedCost !== undefined ? v.accumulatedCost : ((qty * bp) + exps));
       }, 0);
     } else {
-      const qty = p.stock || (p as any).quantity || 0;
-      const bp = (p as any).costPrice || (p as any).buyingPrice || 0;
+      const qty = p.stock || p.quantity || 0;
+      const bp = p.costPrice || p.buyingPrice || 0;
       const exps = ((p as any).expenses || []).reduce((eSum: number, e: any) => eSum + (e.amount || 0), 0);
-      return sum + (qty * bp) + exps;
+      return sum + (p.accumulatedCost !== undefined ? p.accumulatedCost : ((qty * bp) + exps));
     }
   }, 0);
 
@@ -90,7 +90,11 @@ export function Dashboard() {
 
   const totalSales = filteredTransactions.reduce((acc, t) => acc + (t.sales || 0), 0);
   const totalExpenses = filteredTransactions.reduce((acc, t) => acc + (t.expenses || 0), 0);
-  const netProfit = totalSales - totalExpenses;
+  const totalDrawings = filteredTransactions
+    .filter(t => t.type === 'expense' && String(t.category).toLowerCase().includes('draw'))
+    .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
+    
+  const netProfit = (totalSales - totalExpenses) - (totalDrawings + totalCostOfGoods);
 
   const productPerformance = useMemo(() => {
     const stats: Record<string, { id: string; name: string; stock: number; sold: number; sales: number; profit: number }> = {};

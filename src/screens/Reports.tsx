@@ -84,13 +84,13 @@ export function Reports() {
         const qty = v.quantity || 0;
         const bp = v.buyingPrice || 0;
         const exps = (v.expenses || []).reduce((eSum: number, e: any) => eSum + (e.amount || 0), 0);
-        return vSum + (qty * bp) + exps;
+        return vSum + (v.accumulatedCost !== undefined ? v.accumulatedCost : ((qty * bp) + exps));
       }, 0);
     } else {
       const qty = p.stock || p.quantity || 0;
       const bp = p.costPrice || p.buyingPrice || 0;
       const exps = ((p as any).expenses || []).reduce((eSum: number, e: any) => eSum + (e.amount || 0), 0);
-      return sum + (qty * bp) + exps;
+      return sum + (p.accumulatedCost !== undefined ? p.accumulatedCost : ((qty * bp) + exps));
     }
   }, 0);
 
@@ -370,8 +370,8 @@ export function Reports() {
               </div>
               <div className="flex justify-between items-center bg-purple-50 p-3 rounded-xl mt-4">
                 <span className="text-purple-900 font-bold text-[16px]">NET PROFIT</span>
-                <span className={"font-bold text-xl " + (((totalIncome - totalExpenses) - totalDrawings) >= 0 ? "text-green-600" : "text-red-600")}>
-                  UGX {((totalIncome - totalExpenses) - totalDrawings).toLocaleString()}
+                <span className={"font-bold text-xl " + (((totalIncome - totalExpenses) - (totalDrawings + totalCostOfGoods)) >= 0 ? "text-green-600" : "text-red-600")}>
+                  UGX {((totalIncome - totalExpenses) - (totalDrawings + totalCostOfGoods)).toLocaleString()}
                 </span>
               </div>
             </div>
@@ -447,9 +447,14 @@ export function Reports() {
               </div>
               
               <div className="flex justify-between items-center pt-2">
+                <span className="text-gray-600 font-medium">Costs of Goods</span>
+                <span className="font-semibold text-gray-900">UGX {totalCostOfGoods.toLocaleString()}</span>
+              </div>
+              
+              <div className="flex justify-between items-center pt-2 border-t border-gray-200 mt-2">
                 <span className="font-bold text-gray-900 text-lg">NET PROFIT</span>
-                <span className={"font-bold text-2xl " + ((netProfit - totalDrawingsPeriod) >= 0 ? "text-green-600" : "text-red-600")}>
-                  UGX {(netProfit - totalDrawingsPeriod).toLocaleString()}
+                <span className={"font-bold text-2xl " + ((netProfit - (totalDrawingsPeriod + totalCostOfGoods)) >= 0 ? "text-green-600" : "text-red-600")}>
+                  UGX {(netProfit - (totalDrawingsPeriod + totalCostOfGoods)).toLocaleString()}
                 </span>
               </div>
             </div>

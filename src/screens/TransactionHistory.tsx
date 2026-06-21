@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../store/useStore';
-import { History as HistoryIcon, ArrowUpRight, ArrowDownRight, Search, FileText, Info, X, Send, Trash2, Edit2 } from 'lucide-react';
+import { History as HistoryIcon, ArrowUpRight, ArrowDownRight, Search, FileText, Info, X, Send, Trash2, Edit2, Printer } from 'lucide-react';
 import { cn, parseToLocalDate } from '../lib/utils';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 
@@ -130,6 +130,32 @@ export function TransactionHistory() {
     const text = encodeURIComponent(getReceiptText(tx));
     const subject = encodeURIComponent(`Receipt from ${currentBusiness?.name || 'Business'}`);
     window.open(`mailto:${email}?subject=${subject}&body=${text}`, '_blank');
+  };
+
+  const handlePrintReceipt = () => {
+    const receiptEl = document.getElementById('history-receipt-content');
+    if (!receiptEl) return;
+    const printContents = receiptEl.innerHTML;
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
+    
+    iframe.contentDocument?.write('<html><head><title>Print Receipt</title>');
+    document.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => {
+      iframe.contentDocument?.write(el.outerHTML);
+    });
+    iframe.contentDocument?.write('</head><body class="print-body">');
+    iframe.contentDocument?.write(printContents);
+    iframe.contentDocument?.write('</body></html>');
+    iframe.contentDocument?.close();
+    
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => {
+        document.body.removeChild(iframe);
+      }, 100);
+    }, 500);
   };
 
   return (
@@ -308,13 +334,25 @@ export function TransactionHistory() {
                 <FileText size={18} className="text-blue-500" />
                 Receipt Details
               </h3>
-              <button onClick={() => setIsReceiptModalOpen(false)} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg bg-gray-50 hover:bg-gray-100">
-                <X size={20} />
-              </button>
+              <div className="flex items-center gap-2">
+                <button 
+                  onClick={handlePrintReceipt}
+                  className="p-1 text-gray-400 hover:text-gray-900 rounded-lg bg-gray-50 hover:bg-gray-100"
+                  title="Print Receipt"
+                >
+                  <Printer size={20} />
+                </button>
+                <button 
+                  onClick={() => setIsReceiptModalOpen(false)} 
+                  className="p-1 text-gray-400 hover:text-gray-600 rounded-lg bg-gray-50 hover:bg-gray-100"
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </div>
             
             <div className="overflow-y-auto w-full">
-              <div className="p-5 font-mono text-sm text-gray-700 whitespace-pre-wrap bg-gray-50/50">
+              <div id="history-receipt-content" className="p-5 font-mono text-sm text-gray-700 whitespace-pre-wrap bg-gray-50/50">
                 {currentBusiness?.logo && (
                   <div className="flex justify-center mb-4 overflow-visible">
                     <img 

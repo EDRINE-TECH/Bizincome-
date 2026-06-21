@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '../store/useStore';
 import { Product, ProductVariant } from '../types';
-import { ShoppingCart, Search, Plus, Minus, Trash2, CheckCircle, Settings, LogOut, ArrowLeft, Tag, FileText, X, MessageCircle, Mail, User, ScanBarcode } from 'lucide-react';
+import { ShoppingCart, Search, Plus, Minus, Trash2, CheckCircle, Settings, LogOut, ArrowLeft, Tag, FileText, X, MessageCircle, Mail, User, ScanBarcode, Printer } from 'lucide-react';
 import { cn, formatUgandanPhone } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { BarcodeScanner } from '../components/BarcodeScanner';
@@ -448,6 +448,32 @@ export function SaleScreen() {
     window.location.href = mailtoLink;
   };
 
+  const handlePrintReceipt = () => {
+    const receiptEl = document.getElementById('receipt-content');
+    if (!receiptEl) return;
+    const printContents = receiptEl.innerHTML;
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
+    
+    iframe.contentDocument?.write('<html><head><title>Print Receipt</title>');
+    document.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => {
+      iframe.contentDocument?.write(el.outerHTML);
+    });
+    iframe.contentDocument?.write('</head><body class="print-body">');
+    iframe.contentDocument?.write(printContents);
+    iframe.contentDocument?.write('</body></html>');
+    iframe.contentDocument?.close();
+    
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => {
+        document.body.removeChild(iframe);
+      }, 100);
+    }, 500);
+  };
+
   return (
     <div className="max-w-md mx-auto min-h-screen bg-[#fafafa] pb-24 relative sm:max-w-none sm:bg-transparent animate-in fade-in zoom-in-95 duration-200">
       
@@ -883,20 +909,30 @@ export function SaleScreen() {
                  <FileText className="text-[#1F66FF]" size={20} strokeWidth={2.5} />
                  <h3 className="font-[600] text-gray-900 text-[18px]">Receipt Preview</h3>
                </div>
-               <button 
-                 onClick={() => {
-                   setCompletedSale(null);
-                   setSaleSuccessState(null);
-                 }} 
-                 className="text-gray-400 hover:text-gray-600 transition-colors p-2 -mr-2 bg-gray-50 rounded-full"
-               >
-                 <X size={20} />
-               </button>
+               <div className="flex items-center gap-2">
+                 <button 
+                   onClick={handlePrintReceipt}
+                   className="text-gray-500 hover:text-gray-900 transition-colors p-2 bg-gray-50 hover:bg-gray-100 rounded-full"
+                   title="Print Receipt"
+                 >
+                   <Printer size={20} />
+                 </button>
+                 <button 
+                   onClick={() => {
+                     setCompletedSale(null);
+                     setSaleSuccessState(null);
+                   }} 
+                   className="text-gray-400 hover:text-gray-600 transition-colors p-2 -mr-2 bg-gray-50 hover:bg-gray-100 rounded-full"
+                 >
+                   <X size={20} />
+                 </button>
+               </div>
             </div>
 
             <div className="p-5 overflow-y-auto w-full space-y-4">
               {/* Receipt Card */}
               <div 
+                id="receipt-content"
                 className={cn(
                   "bg-white p-6 rounded-[20px] shadow-sm border border-gray-100 text-gray-800",
                   currentBusiness?.receiptDesign === 'modern' ? 'font-sans' : currentBusiness?.receiptDesign === 'minimal' ? 'font-sans opacity-90' : 'font-mono text-sm'

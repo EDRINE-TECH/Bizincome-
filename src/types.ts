@@ -49,6 +49,7 @@ export interface ProductVariant {
   sellingPrice: number;
   lowStockThreshold: number;
   expenses: { name: string; amount: number }[];
+  accumulatedCost?: number;
 }
 
 export interface ProductExpense {
@@ -77,6 +78,7 @@ export interface Product {
   expenses?: ProductExpense[];
   expenseAmount?: number;
   expenseName?: string;
+  accumulatedCost?: number;
 }
 
 export interface Debt {

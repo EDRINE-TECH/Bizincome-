@@ -49,7 +49,7 @@ const formulas = [
   },
   {
     title: "NET PROFIT (BUSINESS SUMMARY)",
-    description: "Current Profit - Total Drawings"
+    description: "Profit - (Total Drawings + Costs of Goods)"
   },
   {
     title: "TOTAL DEBITS (FROM CUSTOMERS)",

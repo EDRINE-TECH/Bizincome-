@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Debt, Business } from '../store/useStore';
-import { X, Download, MessageCircle } from 'lucide-react';
+import { X, Download, MessageCircle, Printer } from 'lucide-react';
 import html2pdf from 'html2pdf.js';
 
 interface InvoiceModalProps {
@@ -11,6 +11,31 @@ interface InvoiceModalProps {
 
 export function InvoiceModal({ debt, business, onClose }: InvoiceModalProps) {
   const invoiceRef = useRef<HTMLDivElement>(null);
+
+  const handlePrint = () => {
+    if (!invoiceRef.current) return;
+    const printContents = invoiceRef.current.innerHTML;
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
+    
+    iframe.contentDocument?.write('<html><head><title>Print Invoice</title>');
+    document.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => {
+      iframe.contentDocument?.write(el.outerHTML);
+    });
+    iframe.contentDocument?.write('</head><body class="print-body">');
+    iframe.contentDocument?.write(printContents);
+    iframe.contentDocument?.write('</body></html>');
+    iframe.contentDocument?.close();
+    
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => {
+        document.body.removeChild(iframe);
+      }, 100);
+    }, 500);
+  };
 
   const handleWhatsApp = () => {
     if (!debt.phone) {
@@ -62,6 +87,9 @@ Thank you for your business!`;
         <div className="flex justify-between items-center p-6 border-b border-gray-100">
           <h3 className="text-xl font-bold text-gray-900">Invoice</h3>
           <div className="flex items-center gap-3">
+            <button onClick={handlePrint} className="p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-colors" title="Print Invoice">
+              <Printer size={20} />
+            </button>
             <button onClick={handleDownloadPdf} className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors" title="Download PDF">
               <Download size={20} />
             </button>

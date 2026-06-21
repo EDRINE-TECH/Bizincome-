@@ -63,7 +63,7 @@ export function Inventory() {
           const bp = v.buyingPrice || 0;
           const sp = v.sellingPrice || p.price || 0;
           const exps = (v.expenses || []).reduce((s: number, e: any) => s + (e.amount || 0), 0);
-          cost += (qty * bp) + exps;
+          cost += v.accumulatedCost !== undefined ? v.accumulatedCost : ((qty * bp) + exps);
           expectedSales += (qty * sp);
         });
       } else {
@@ -71,7 +71,7 @@ export function Inventory() {
         const bp = p.costPrice || p.buyingPrice || 0;
         const sp = p.price || p.sellingPrice || 0;
         const exps = ((p as any).expenses || []).reduce((s: number, e: any) => s + (e.amount || 0), 0);
-        cost += (qty * bp) + exps;
+        cost += p.accumulatedCost !== undefined ? p.accumulatedCost : ((qty * bp) + exps);
         expectedSales += (qty * sp);
       }
     });
@@ -331,14 +331,18 @@ export function Inventory() {
     if (hasManyCategories) {
       let finalVariants = [...variants];
       if (variantName.trim() !== '') {
+        const vQty = newProduct.stock || 0;
+        const vBP = parseCurrencyInput(buyingPrice) || 0;
+        const vExps = expenses.reduce((sum, e) => sum + e.amount, 0);
         finalVariants.push({
           id: Math.random().toString(),
           name: variantName,
-          quantity: newProduct.stock || 0,
-          buyingPrice: parseCurrencyInput(buyingPrice) || 0,
+          quantity: vQty,
+          buyingPrice: vBP,
           sellingPrice: finalSellingPriceUnit,
           lowStockThreshold: newProduct.minStock || 5,
-          expenses
+          expenses,
+          accumulatedCost: (vQty * vBP) + vExps
         });
       }
 
@@ -355,7 +359,8 @@ export function Inventory() {
         expenseAmount: unitExp,
         price: finalSellingPriceUnit,
         expenses,
-        variants: []
+        variants: [],
+        accumulatedCost: cogs
       };
     }
 
