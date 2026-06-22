@@ -451,27 +451,33 @@ export function SaleScreen() {
   const handlePrintReceipt = () => {
     const receiptEl = document.getElementById('receipt-content');
     if (!receiptEl) return;
-    const printContents = receiptEl.innerHTML;
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    document.body.appendChild(iframe);
     
-    iframe.contentDocument?.write('<html><head><title>Print Receipt</title>');
-    document.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => {
-      iframe.contentDocument?.write(el.outerHTML);
-    });
-    iframe.contentDocument?.write('</head><body class="print-body">');
-    iframe.contentDocument?.write(printContents);
-    iframe.contentDocument?.write('</body></html>');
-    iframe.contentDocument?.close();
+    // Add a class to body to hide everything else
+    document.body.classList.add('print-mode');
+    
+    // Create a temporary div for printing
+    const printContainer = document.createElement('div');
+    printContainer.id = 'print-container';
+    printContainer.innerHTML = receiptEl.innerHTML;
+    
+    // Copy the styles from the receipt element to the container
+    const computedStyle = window.getComputedStyle(receiptEl);
+    printContainer.style.color = computedStyle.color;
+    printContainer.style.fontSize = computedStyle.fontSize;
+    printContainer.style.fontFamily = computedStyle.fontFamily;
+    printContainer.style.fontWeight = computedStyle.fontWeight;
+    printContainer.style.fontStyle = computedStyle.fontStyle;
+    printContainer.style.backgroundColor = '#ffffff';
+
+    document.body.appendChild(printContainer);
     
     setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      setTimeout(() => {
-        document.body.removeChild(iframe);
-      }, 100);
-    }, 500);
+      window.print();
+      
+      // Cleanup
+      document.body.removeChild(printContainer);
+      document.body.classList.remove('print-mode');
+    }, 100);
   };
 
   return (

@@ -15,3 +15,15 @@ body {
 .dark body {
   @apply bg-gray-950 text-gray-100;
 }
+
+@media print {
+  .print-mode #root {
+    display: none !important;
+  }
+  #print-container {
+    display: block !important;
+    width: 100%;
+    margin: 0;
+    padding: 20px;
+  }
+}

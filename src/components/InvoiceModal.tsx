@@ -14,27 +14,31 @@ export function InvoiceModal({ debt, business, onClose }: InvoiceModalProps) {
 
   const handlePrint = () => {
     if (!invoiceRef.current) return;
-    const printContents = invoiceRef.current.innerHTML;
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    document.body.appendChild(iframe);
     
-    iframe.contentDocument?.write('<html><head><title>Print Invoice</title>');
-    document.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => {
-      iframe.contentDocument?.write(el.outerHTML);
-    });
-    iframe.contentDocument?.write('</head><body class="print-body">');
-    iframe.contentDocument?.write(printContents);
-    iframe.contentDocument?.write('</body></html>');
-    iframe.contentDocument?.close();
+    // Add a class to body to hide everything else
+    document.body.classList.add('print-mode');
+    
+    // Create a temporary div for printing
+    const printContainer = document.createElement('div');
+    printContainer.id = 'print-container';
+    printContainer.innerHTML = invoiceRef.current.innerHTML;
+    
+    // Copy the styles
+    const computedStyle = window.getComputedStyle(invoiceRef.current);
+    printContainer.style.color = computedStyle.color;
+    printContainer.style.fontSize = computedStyle.fontSize;
+    printContainer.style.fontFamily = computedStyle.fontFamily;
+    printContainer.style.backgroundColor = '#ffffff';
+
+    document.body.appendChild(printContainer);
     
     setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      setTimeout(() => {
-        document.body.removeChild(iframe);
-      }, 100);
-    }, 500);
+      window.print();
+      
+      // Cleanup
+      document.body.removeChild(printContainer);
+      document.body.classList.remove('print-mode');
+    }, 100);
   };
 
   const handleWhatsApp = () => {

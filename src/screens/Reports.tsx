@@ -362,7 +362,7 @@ export function Reports() {
               </div>
               <div className="flex justify-between items-center text-[14px]">
                 <span className="text-gray-600">Total drawings</span>
-                <span className="font-semibold text-gray-900">UGX {totalDrawings.toLocaleString()}</span>
+                <span className="font-semibold text-gray-900">UGX {totalDrawingsPeriod.toLocaleString()}</span>
               </div>
               <div className="flex justify-between items-center text-[14px]">
                 <span className="text-gray-600">Current profit</span>
@@ -370,8 +370,8 @@ export function Reports() {
               </div>
               <div className="flex justify-between items-center bg-purple-50 p-3 rounded-xl mt-4">
                 <span className="text-purple-900 font-bold text-[16px]">NET PROFIT</span>
-                <span className={"font-bold text-xl " + (((totalIncome - totalExpenses) - (totalDrawings + totalCostOfGoods)) >= 0 ? "text-green-600" : "text-red-600")}>
-                  UGX {((totalIncome - totalExpenses) - (totalDrawings + totalCostOfGoods)).toLocaleString()}
+                <span className={"font-bold text-xl " + (((totalIncome - totalExpenses) - (totalDrawingsPeriod + totalCostOfGoods)) >= 0 ? "text-green-600" : "text-red-600")}>
+                  UGX {((totalIncome - totalExpenses) - (totalDrawingsPeriod + totalCostOfGoods)).toLocaleString()}
                 </span>
               </div>
             </div>
