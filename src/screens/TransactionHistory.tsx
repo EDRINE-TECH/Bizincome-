@@ -136,32 +136,9 @@ export function TransactionHistory() {
     const receiptEl = document.getElementById('history-receipt-content');
     if (!receiptEl) return;
     
-    // Add a class to body to hide everything else
-    document.body.classList.add('print-mode');
-    
-    // Create a temporary div for printing
-    const printContainer = document.createElement('div');
-    printContainer.id = 'print-container';
-    printContainer.innerHTML = receiptEl.innerHTML;
-    
-    // Copy the styles
-    const computedStyle = window.getComputedStyle(receiptEl);
-    printContainer.style.color = computedStyle.color;
-    printContainer.style.fontSize = computedStyle.fontSize;
-    printContainer.style.fontFamily = computedStyle.fontFamily;
-    printContainer.style.fontWeight = computedStyle.fontWeight;
-    printContainer.style.fontStyle = computedStyle.fontStyle;
-    printContainer.style.backgroundColor = '#ffffff';
-
-    document.body.appendChild(printContainer);
-    
-    setTimeout(() => {
-      window.print();
-      
-      // Cleanup
-      document.body.removeChild(printContainer);
-      document.body.classList.remove('print-mode');
-    }, 100);
+    import('../lib/printElement').then(({ printElement }) => {
+      printElement(receiptEl, 'Receipt Preview');
+    });
   };
 
   return (
