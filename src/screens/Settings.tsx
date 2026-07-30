@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../store/useStore';
-import { verifyActivationCode } from '../lib/activation';
+import { verifyActivationCode, resolveActivationCode } from '../lib/activation';
 import { useNavigate } from 'react-router-dom';
 import { 
   Shield, 
@@ -160,7 +160,8 @@ export function Settings() {
   const handleUpdateActivationCode = async () => {
     if (!newActivationCode.trim()) return;
     try {
-      const decoded = atob(newActivationCode.trim());
+      const resolvedCode = resolveActivationCode(newActivationCode.trim(), currentBusiness?.id);
+      const decoded = atob(resolvedCode);
       const payload = JSON.parse(decoded);
 
       if (payload.bId && currentBusiness?.id) {
@@ -182,11 +183,11 @@ export function Settings() {
 
       const expiresAt = payload.exp || 0;
 
-      localStorage.setItem('biz_activation_code', newActivationCode.trim());
+      localStorage.setItem('biz_activation_code', resolvedCode);
       localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
       
       updateSettings({
-        activationCode: newActivationCode.trim(),
+        activationCode: resolvedCode,
         activationExpiresAt: expiresAt,
         planType: payload.t || payload.p
       });
@@ -501,7 +502,7 @@ export function Settings() {
                   <FileText size={20} strokeWidth={2} />
                 </div>
                 <div>
-                   <div className="font-[500] text-gray-900 dark:text-white text-[16px]">Discrepancies</div>
+                   <div className="font-[500] text-gray-900 dark:text-white text-[16px]">Mismatch money (logging in and logging out)</div>
                    <div className="text-[13px] text-gray-500">Cash difference tracking</div>
                 </div>
              </div>

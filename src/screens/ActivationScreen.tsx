@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShieldAlert, Key, ArrowLeft, EyeOff } from 'lucide-react';
 import { useAppStore } from '../store/useStore';
 import { useNavigate } from 'react-router-dom';
+import { resolveActivationCode } from '../lib/activation';
 
 export function ActivationScreen({ onBack }: { onBack?: () => void }) {
   const [codeInput, setCodeInput] = useState('');
@@ -82,7 +83,8 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
 
   const handleActivate = () => {
     try {
-      const decoded = atob(codeInput.trim());
+      const resolvedCode = resolveActivationCode(codeInput.trim());
+      const decoded = atob(resolvedCode);
       const payload = JSON.parse(decoded);
       
       if (payload.codeExp && Date.now() > payload.codeExp) {
@@ -105,10 +107,10 @@ export function ActivationScreen({ onBack }: { onBack?: () => void }) {
 
       const expiresAt = payload.exp || 0;
 
-      localStorage.setItem('biz_activation_code', codeInput.trim());
+      localStorage.setItem('biz_activation_code', resolvedCode);
       localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
       updateSettings({
-        activationCode: codeInput.trim(),
+        activationCode: resolvedCode,
         activationExpiresAt: expiresAt,
         planType: payload.t || payload.p
       });

@@ -133,8 +133,25 @@ export function AdminGenerator() {
       mp: maxProducts !== '' ? parseInt(maxProducts, 10) : undefined,
       ts: Date.now()
     };
-    const code = btoa(JSON.stringify(payload));
-    setGeneratedCode(code);
+    const longCode = btoa(JSON.stringify(payload));
+    
+    // Generate a 6-character alphanumeric code (mixture of numbers and letters)
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let shortCode = '';
+    for (let i = 0; i < 6; i++) {
+      shortCode += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    
+    // Store mapping in localStorage
+    try {
+      const mappings = JSON.parse(localStorage.getItem('biz_activation_mappings') || '{}');
+      mappings[shortCode] = longCode;
+      localStorage.setItem('biz_activation_mappings', JSON.stringify(mappings));
+    } catch (e) {
+      console.error(e);
+    }
+
+    setGeneratedCode(shortCode);
 
     const formatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     if (duration === 'Daily' || duration === 'Custom Date') {

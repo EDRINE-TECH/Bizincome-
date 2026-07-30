@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { hashPin } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import { motion } from "motion/react";
+import { resolveActivationCode } from "../lib/activation";
 
 export function LoginScreen() {
   const { loginWithEmail, signupWithEmail, addBusiness, addUser, updateSettings, verifyAdminPin, getBusinessCode, updateAdminPin } = useAppStore();
@@ -468,9 +469,10 @@ export function LoginScreen() {
                     setErrorMsg('Please paste the activation code');
                     return;
                   }
-                  setLoading(true);
+                   setLoading(true);
                   try {
-                    const decoded = JSON.parse(atob(deviceActivationCode.trim()));
+                    const resolvedCode = resolveActivationCode(deviceActivationCode.trim());
+                    const decoded = JSON.parse(atob(resolvedCode));
                     if (decoded && decoded.bId) {
                       if (decoded.codeExp && Date.now() > decoded.codeExp) {
                         setErrorMsg('This activation code has expired (30m limit). Please request a new one.');
@@ -502,11 +504,11 @@ export function LoginScreen() {
                       const expiresAt = decoded.exp || 0;
                       
                       // Write to localStorage for consistency
-                      localStorage.setItem('biz_activation_code', deviceActivationCode.trim());
+                      localStorage.setItem('biz_activation_code', resolvedCode);
 
                       // 3. Update local store and sync settings to Supabase
                       useAppStore.getState().updateSettings({
-                        activationCode: deviceActivationCode.trim(),
+                        activationCode: resolvedCode,
                         activationExpiresAt: expiresAt,
                         planType: decoded.t
                       });

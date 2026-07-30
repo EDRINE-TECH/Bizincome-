@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAppStore } from '../store/useStore';
 import { CheckCircle2, ArrowRight, Building2, Store, Lock, Key, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { verifyActivationCode } from '../lib/activation';
+import { verifyActivationCode, resolveActivationCode } from '../lib/activation';
 import { Footer } from '../components/Footer';
 
 export function SetupScreen() {
@@ -35,14 +35,14 @@ export function SetupScreen() {
   const handleVerifyLicense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activationCode.trim()) {
-      setLicenseError('Please enter an activation code.');
-      return;
+       setLicenseError('Please enter an activation code.');
+       return;
     }
     
-    // Simulate verification for now (since we use a simple crypto validation logic)
-    const isValid = await verifyActivationCode(activationCode.trim());
+    const resolvedCode = resolveActivationCode(activationCode.trim());
+    const isValid = await verifyActivationCode(resolvedCode);
     if (isValid) {
-      localStorage.setItem('biz_activation_code', activationCode.trim());
+      localStorage.setItem('biz_activation_code', resolvedCode);
       localStorage.setItem('biz_activation_base_products', useAppStore.getState().products.filter(p => !p.isArchived).length.toString());
       setStep(2);
     } else {

@@ -5,6 +5,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { 
   Transaction, Product, Debt, Business, User, Attendance, DiscrepancyLog, Reminder, Target, DiscountRule, Supplier, Summary, AppSettings, Customer 
 } from '../types';
+import { resolveActivationCode } from '../lib/activation';
 import { 
   liveSyncUpsert, 
   liveSyncDelete, 
@@ -56,7 +57,7 @@ const mergeSettings = (prevSettings: any, newSettings: any) => {
     let prevTs = 0;
     try {
       if (prevSettings?.activationCode) {
-        const p = JSON.parse(atob(prevSettings.activationCode));
+        const p = JSON.parse(atob(resolveActivationCode(prevSettings.activationCode)));
         prevTs = p.ts || 0;
       }
     } catch(e) {}
@@ -64,7 +65,7 @@ const mergeSettings = (prevSettings: any, newSettings: any) => {
     let newTs = 0;
     try {
       if (newSettings?.activationCode) {
-        const p = JSON.parse(atob(newSettings.activationCode));
+        const p = JSON.parse(atob(resolveActivationCode(newSettings.activationCode)));
         newTs = p.ts || 0;
       }
     } catch(e) {}
@@ -246,7 +247,8 @@ export const useAppStore = create<AppState>()(
         let planType = undefined;
         if (storedCode) {
           try {
-            const decoded = atob(storedCode.trim());
+            const resolvedCode = resolveActivationCode(storedCode.trim());
+            const decoded = atob(resolvedCode);
             const payload = JSON.parse(decoded);
             expiresAt = payload.exp || 0;
             planType = payload.t || payload.p;
@@ -1164,7 +1166,8 @@ export const useAppStore = create<AppState>()(
             // Let's check if they provided an activation code
             if (activationCode && activationCode.trim()) {
               try {
-                const decoded = JSON.parse(atob(activationCode.trim()));
+                const resolvedCode = resolveActivationCode(activationCode.trim());
+                const decoded = JSON.parse(atob(resolvedCode));
                 const bizId = safeBusinessIds[0] || (activeBiz?.id);
                 if (decoded.bId && bizId && decoded.bId.trim().toUpperCase() !== bizId.trim().toUpperCase()) {
                   return { success: false, error: "The entered activation code belongs to a different business." };
@@ -1179,12 +1182,12 @@ export const useAppStore = create<AppState>()(
                 const expiresAt = decoded.exp || 0;
                 
                 // Code is valid! Save it and update settings
-                localStorage.setItem('biz_activation_code', activationCode.trim());
+                localStorage.setItem('biz_activation_code', resolvedCode);
                 localStorage.setItem('biz_activation_base_products', (get().products || []).filter(p => !p.isArchived).length.toString());
 
                 const updatedSettings = {
                   ...checkSettings,
-                  activationCode: activationCode.trim(),
+                  activationCode: resolvedCode,
                   activationExpiresAt: expiresAt,
                   planType: decoded.t || decoded.p,
                   updatedAt: Date.now()
