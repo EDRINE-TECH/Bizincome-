@@ -116,22 +116,11 @@ export function Reports() {
 
   const totalExpenses = generalExpenses + returnsInwardsBadTotal;
   
-  const netProfit = totalIncome - totalExpenses;
-
-  // Business Summary Metrics
-  const totalSalesAllTime = activeTransactions
-    .filter(t => t.type === 'sale')
-    .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
-  
-  const totalPurchaseCostsOverLife = totalCostOfGoods;
-
-  const totalDrawings = activeTransactions
-    .filter(t => t.type === 'expense' && String(t.category).toLowerCase().includes('draw'))
-    .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
-    
   const totalDrawingsPeriod = filteredTransactions
     .filter(t => t.type === 'expense' && String(t.category).toLowerCase().includes('draw'))
     .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
+
+  const netProfit = totalIncome - totalExpenses - totalDrawingsPeriod;
 
   const totalDebitsCustomers = activeDebts
     .filter(d => d.type === 'customer' && d.status !== 'paid')
@@ -312,25 +301,6 @@ export function Reports() {
                 <span className="font-bold text-red-600">UGX {totalExpenses.toLocaleString()}</span>
               </div>
             </div>
-
-            <div className="flex items-center gap-2 mt-6 mb-2">
-              <span className="text-[14px]">💰</span>
-              <span className="text-xs font-bold text-blue-500 uppercase tracking-widest">Summary Section</span>
-            </div>
-
-            <div className="pl-4 space-y-4">
-              <div className="flex justify-between items-center text-[15px]">
-                <span className="text-gray-600">Total Transactions Count</span>
-                <span className="font-semibold text-gray-900">{filteredTransactions.length}</span>
-              </div>
-              
-              <div className="bg-gray-50 rounded-2xl p-4 flex justify-between items-center">
-                <span className="font-bold text-gray-900">Profit</span>
-                <span className={"font-bold text-lg " + (netProfit >= 0 ? "text-green-600" : "text-red-600")}>
-                  UGX {netProfit.toLocaleString()}
-                </span>
-              </div>
-            </div>
           </div>
 
           <div className="mt-8">
@@ -340,18 +310,6 @@ export function Reports() {
             </div>
 
             <div className="pl-4 space-y-3 pb-4">
-              <div className="flex justify-between items-center text-[14px]">
-                <span className="text-gray-600">Total Costs of Goods</span>
-                <span className="font-semibold text-gray-900">UGX {totalCostOfGoods.toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between items-center text-[14px]">
-                <span className="text-gray-600">Goods available for sale</span>
-                <span className="font-semibold text-gray-900">UGX {goodsAvailableForSale.toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between items-center text-[14px]">
-                <span className="text-gray-600">Total purchase costs</span>
-                <span className="font-semibold text-gray-900">UGX {totalPurchaseCostsOverLife.toLocaleString()}</span>
-              </div>
               <div className="flex justify-between items-center text-[14px]">
                 <span className="text-gray-600">Total Debits (from customers)</span>
                 <span className="font-semibold text-gray-900">UGX {totalDebitsCustomers.toLocaleString()}</span>
@@ -364,14 +322,10 @@ export function Reports() {
                 <span className="text-gray-600">Total drawings</span>
                 <span className="font-semibold text-gray-900">UGX {totalDrawingsPeriod.toLocaleString()}</span>
               </div>
-              <div className="flex justify-between items-center text-[14px]">
-                <span className="text-gray-600">Current profit</span>
-                <span className="font-semibold text-gray-900">UGX {(totalIncome - totalExpenses).toLocaleString()}</span>
-              </div>
               <div className="flex justify-between items-center bg-purple-50 p-3 rounded-xl mt-4">
                 <span className="text-purple-900 font-bold text-[16px]">NET PROFIT</span>
-                <span className={"font-bold text-xl " + (((totalIncome - totalExpenses) - (totalDrawingsPeriod + totalCostOfGoods)) >= 0 ? "text-green-600" : "text-red-600")}>
-                  UGX {((totalIncome - totalExpenses) - (totalDrawingsPeriod + totalCostOfGoods)).toLocaleString()}
+                <span className={"font-bold text-xl " + (netProfit >= 0 ? "text-green-600" : "text-red-600")}>
+                  UGX {netProfit.toLocaleString()}
                 </span>
               </div>
             </div>
@@ -435,26 +389,14 @@ export function Reports() {
             
             <div className="bg-gray-50 rounded-2xl p-4 flex flex-col gap-2 py-5">
               <div className="flex justify-between items-center">
-                <span className="font-bold text-gray-900 text-lg">Profit</span>
-                <span className={"font-bold text-3xl " + (netProfit >= 0 ? "text-green-600" : "text-red-600")}>
-                  UGX {netProfit.toLocaleString()}
-                </span>
-              </div>
-              
-              <div className="flex justify-between items-center pt-2 border-t border-gray-200 mt-2">
                 <span className="text-gray-600 font-medium">Total Drawings</span>
                 <span className="font-semibold text-gray-900">UGX {totalDrawingsPeriod.toLocaleString()}</span>
               </div>
               
-              <div className="flex justify-between items-center pt-2">
-                <span className="text-gray-600 font-medium">Costs of Goods</span>
-                <span className="font-semibold text-gray-900">UGX {totalCostOfGoods.toLocaleString()}</span>
-              </div>
-              
               <div className="flex justify-between items-center pt-2 border-t border-gray-200 mt-2">
                 <span className="font-bold text-gray-900 text-lg">NET PROFIT</span>
-                <span className={"font-bold text-2xl " + ((netProfit - (totalDrawingsPeriod + totalCostOfGoods)) >= 0 ? "text-green-600" : "text-red-600")}>
-                  UGX {(netProfit - (totalDrawingsPeriod + totalCostOfGoods)).toLocaleString()}
+                <span className={"font-bold text-2xl " + (netProfit >= 0 ? "text-green-600" : "text-red-600")}>
+                  UGX {netProfit.toLocaleString()}
                 </span>
               </div>
             </div>

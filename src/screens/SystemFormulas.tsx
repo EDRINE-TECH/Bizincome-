@@ -28,8 +28,8 @@ const formulas = [
     description: "Total number of recorded transactions in the selected period"
   },
   {
-    title: "PROFIT",
-    description: "Sales Total + Other Income - Total Expenses"
+    title: "SELLING PRICE",
+    description: "[BUYING PRICE @ QTY] + [EXPENSES @ QTY] + [EXPECTED PROFIT]"
   },
   {
     title: "TOTAL COSTS OF GOODS",
@@ -37,19 +37,15 @@ const formulas = [
   },
   {
     title: "GOODS AVAILABLE FOR SALE",
-    description: "Total Costs of Goods - Sales Total (for all time)"
+    description: "Sum of [Selling Price] × [Quantity] of all products"
   },
   {
     title: "TOTAL DRAWINGS",
     description: "Sum of all Owner Drawings"
   },
   {
-    title: "CURRENT PROFIT",
-    description: "Profit - Total Drawings"
-  },
-  {
-    title: "NET PROFIT (BUSINESS SUMMARY)",
-    description: "Profit - (Total Drawings + Costs of Goods)"
+    title: "NET PROFIT",
+    description: "[Total income] - [Total Expenses] - [Total drawings]"
   },
   {
     title: "TOTAL DEBITS (FROM CUSTOMERS)",

@@ -91,7 +91,7 @@ export function Inventory() {
   const [profitMarginInput, setProfitMarginInput] = useState('');
   const [lastEditedProfit, setLastEditedProfit] = useState<'amount'|'margin'>('margin');
   const [paymentMethod, setPaymentMethod] = useState<'cash'|'credit'>('cash');
-  const [autoCalcSP, setAutoCalcSP] = useState(true);
+  const [autoCalcSP, setAutoCalcSP] = useState(false);
   const [manualSellingPrice, setManualSellingPrice] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
@@ -120,7 +120,7 @@ export function Inventory() {
     setExpenses([]);
     setExpenseAtQty('');
     setManualSellingPrice('');
-    setAutoCalcSP(true);
+    setAutoCalcSP(false);
     setProfitInput('');
     setProfitMarginInput('');
     setVariants([]);
@@ -238,38 +238,75 @@ export function Inventory() {
   const unitExp = qty > 0 ? totalPrdtExp / qty : totalPrdtExp;
   
   const cogs = totalCost + totalPrdtExp;
+  const unitCost = unitBP + unitExp;
 
-  let expectedProfitAmount = 0;
+  let expectedProfitUnit = 0;
   let marginPct = 0;
 
   if (lastEditedProfit === 'margin') {
     marginPct = parseCurrencyInput(profitMarginInput) || 0;
-    expectedProfitAmount = (marginPct / 100) * cogs;
+    expectedProfitUnit = (marginPct / 100) * unitCost;
   } else {
-    expectedProfitAmount = parseCurrencyInput(profitInput) || 0;
-    marginPct = cogs > 0 ? (expectedProfitAmount / cogs) * 100 : 0;
+    expectedProfitUnit = parseCurrencyInput(profitInput) || 0;
+    marginPct = unitCost > 0 ? (expectedProfitUnit / unitCost) * 100 : 0;
   }
 
   let finalSellingPriceUnit = 0;
 
   if (autoCalcSP) {
-    const totalRev = cogs + expectedProfitAmount;
-    finalSellingPriceUnit = totalRev / effectiveQty;
+    finalSellingPriceUnit = unitCost + expectedProfitUnit;
   } else {
     finalSellingPriceUnit = parseCurrencyInput(manualSellingPrice) || 0;
-    const totalRev = finalSellingPriceUnit * effectiveQty;
-    expectedProfitAmount = totalRev - cogs;
-    marginPct = cogs > 0 ? (expectedProfitAmount / cogs) * 100 : 0;
+    expectedProfitUnit = finalSellingPriceUnit - unitCost;
+    marginPct = unitCost > 0 ? (expectedProfitUnit / unitCost) * 100 : 0;
   }
 
-  let displayProfitAmount = expectedProfitAmount;
+  let displayProfitUnit = expectedProfitUnit;
   let displayMarginPct = marginPct;
 
   if (!autoCalcSP) {
-    const totalRev = finalSellingPriceUnit * effectiveQty;
-    displayProfitAmount = totalRev - cogs;
-    displayMarginPct = cogs > 0 ? (displayProfitAmount / cogs) * 100 : 0;
+    displayProfitUnit = finalSellingPriceUnit - unitCost;
+    displayMarginPct = unitCost > 0 ? (displayProfitUnit / unitCost) * 100 : 0;
   }
+
+  // Determine what to display for Expected Profit
+  const getDisplayProfitValue = () => {
+    if (autoCalcSP) {
+      if (lastEditedProfit === 'amount') {
+        return profitInput ? formatCurrencyInput(profitInput) : '';
+      } else {
+        return profitMarginInput && unitCost > 0 ? formatCurrencyInput(displayProfitUnit.toFixed(2)) : '';
+      }
+    } else {
+      return manualSellingPrice ? formatCurrencyInput(displayProfitUnit.toFixed(2)) : '';
+    }
+  };
+
+  // Determine what to display for Profit Margin
+  const getDisplayMarginValue = () => {
+    if (autoCalcSP) {
+      if (lastEditedProfit === 'margin') {
+        return profitMarginInput ? formatCurrencyInput(profitMarginInput) : '';
+      } else {
+        return profitInput && unitCost > 0 ? formatCurrencyInput(displayMarginPct.toFixed(2)) : '';
+      }
+    } else {
+      return manualSellingPrice ? formatCurrencyInput(displayMarginPct.toFixed(2)) : '';
+    }
+  };
+
+  // Determine what to display for Selling Price
+  const getDisplaySellingPriceValue = () => {
+    if (autoCalcSP) {
+      if (lastEditedProfit === 'amount') {
+        return profitInput ? formatCurrencyInput(finalSellingPriceUnit.toFixed(2)) : '';
+      } else {
+        return profitMarginInput ? formatCurrencyInput(finalSellingPriceUnit.toFixed(2)) : '';
+      }
+    } else {
+      return manualSellingPrice ? formatCurrencyInput(manualSellingPrice) : '';
+    }
+  };
 
   const handleAddVariant = () => {
     if (!variantName) return;
@@ -290,7 +327,7 @@ export function Inventory() {
     setProfitInput('');
     setProfitMarginInput('');
     setManualSellingPrice('');
-    setAutoCalcSP(true);
+    setAutoCalcSP(false);
   };
 
   const handleRemoveVariant = (id: string) => {
@@ -308,11 +345,10 @@ export function Inventory() {
     // Reverse engineer profit for editing
     const totalPrdtExp = (v.expenses || []).reduce((sum, e) => sum + e.amount, 0);
     const unitExp = v.quantity > 0 ? totalPrdtExp / v.quantity : totalPrdtExp;
-    const cogs = v.buyingPrice + totalPrdtExp;
-    const totalRev = v.sellingPrice * v.quantity;
-    const expectedProfitAmount = totalRev - cogs;
+    const unitCost = v.buyingPrice + unitExp;
+    const expectedProfitUnit = v.sellingPrice - unitCost;
     
-    setProfitInput(expectedProfitAmount.toFixed(2));
+    setProfitInput(expectedProfitUnit.toFixed(2));
     setProfitMarginInput('');
     setLastEditedProfit('amount');
     
@@ -458,7 +494,7 @@ export function Inventory() {
     setProfitInput('');
     setProfitMarginInput('');
     setManualSellingPrice('');
-    setAutoCalcSP(true);
+    setAutoCalcSP(false);
     setLastEditedProfit('margin');
     setPaymentMethod('cash');
     setEditingId(null);
@@ -813,14 +849,14 @@ export function Inventory() {
                 <input 
                   type="text" 
                   inputMode="decimal"
-                  placeholder={lastEditedProfit === 'margin' && autoCalcSP && profitMarginInput ? formatCurrencyInput(displayProfitAmount.toFixed(2)) : "0.00"}
-                  readOnly={!autoCalcSP}
-                  className={cn("w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow font-medium", !autoCalcSP ? "bg-gray-50 text-gray-500 dark:bg-gray-900/50 dark:text-gray-400" : "bg-white text-gray-900 dark:bg-gray-950 dark:text-white")}
-                  value={!autoCalcSP ? formatCurrencyInput(displayProfitAmount.toFixed(2)) : formatCurrencyInput(profitInput)}
+                  placeholder="0.00"
+                  className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow font-medium bg-white text-gray-900 dark:bg-gray-950 dark:text-white"
+                  value={getDisplayProfitValue()}
                   onChange={e => {
                     setProfitInput(e.target.value);
                     setProfitMarginInput('');
                     setLastEditedProfit('amount');
+                    setAutoCalcSP(true);
                   }}
                 />
               </div>
@@ -829,14 +865,14 @@ export function Inventory() {
                 <input 
                   type="text" 
                   inputMode="decimal"
-                  placeholder={lastEditedProfit === 'amount' && autoCalcSP && profitInput ? formatCurrencyInput(displayMarginPct.toFixed(2)) : "e.g., 20"}
-                  readOnly={!autoCalcSP}
-                  className={cn("w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow font-medium", !autoCalcSP ? "bg-gray-50 text-gray-500 dark:bg-gray-900/50 dark:text-gray-400" : "bg-white text-gray-900 dark:bg-gray-950 dark:text-white")}
-                  value={!autoCalcSP ? formatCurrencyInput(displayMarginPct.toFixed(2)) : formatCurrencyInput(profitMarginInput)}
+                  placeholder="e.g., 20"
+                  className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-shadow font-medium bg-white text-gray-900 dark:bg-gray-950 dark:text-white"
+                  value={getDisplayMarginValue()}
                   onChange={e => {
                     setProfitMarginInput(e.target.value);
                     setProfitInput('');
                     setLastEditedProfit('margin');
+                    setAutoCalcSP(true);
                   }}
                 />
               </div>
@@ -960,35 +996,17 @@ export function Inventory() {
 
             {/* Selling Price */}
             <div>
-              <div className="flex justify-between items-center mb-3">
-                <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">SELLING PRICE</label>
-                <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                  Auto-calculate
-                  <button 
-                    type="button"
-                    onClick={() => setAutoCalcSP(!autoCalcSP)}
-                    className={cn(
-                      "w-11 h-6 rounded-full transition-colors relative", 
-                      autoCalcSP ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-600"
-                    )}
-                  >
-                    <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform", autoCalcSP && "transform translate-x-5")} />
-                  </button>
-                </div>
-              </div>
-              {autoCalcSP ? (
-                <div className="w-full px-4 py-4 border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 rounded-xl text-gray-900 dark:text-white font-medium text-lg">
-                  {formatCurrency(finalSellingPriceUnit)}
-                </div>
-              ) : (
-                <input 
-                  type="text" 
-                  placeholder="Enter selling price"
-                  className="w-full px-4 py-4 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-950 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 dark:text-white font-medium text-lg"
-                  value={formatCurrencyInput(manualSellingPrice)}
-                  onChange={e => setManualSellingPrice(e.target.value)}
-                />
-              )}
+              <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2">SELLING PRICE</label>
+              <input 
+                type="text" 
+                placeholder="Enter selling price"
+                className="w-full px-4 py-4 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-950 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-gray-900 dark:text-white font-medium text-lg"
+                value={getDisplaySellingPriceValue()}
+                onChange={e => {
+                  setManualSellingPrice(e.target.value);
+                  setAutoCalcSP(false);
+                }}
+              />
             </div>
 
             {hasManyCategories && (
